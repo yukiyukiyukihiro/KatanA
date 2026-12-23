@@ -147,7 +147,7 @@
         assert!(matches!(
             request.steps.first(),
             Some(Step::OpenFile(step))
-                if step.wait_for_html_frame && step.max_first_frame_seconds == Some(5.0)
+                if step.wait_for_html_frame == Some(true) && step.max_first_frame_seconds == Some(5.0)
         ));
         assert!(request.steps.iter().any(|step| matches!(
             step,

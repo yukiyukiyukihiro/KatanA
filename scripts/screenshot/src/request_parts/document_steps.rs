@@ -49,7 +49,7 @@ pub struct OpenFileStep {
     #[serde(default = "default_open_file_wait")]
     pub wait_seconds: f64,
     #[serde(default)]
-    pub wait_for_html_frame: bool,
+    pub wait_for_html_frame: Option<bool>,
     #[serde(default)]
     pub wait_for_document_frame: bool,
     #[serde(default)]
@@ -62,6 +62,20 @@ pub struct OpenFileStep {
     pub expected_document_item_count: Option<usize>,
     #[serde(default)]
     pub expected_document_node_kind: Option<String>,
+}
+
+impl OpenFileStep {
+    pub fn needs_html_frame(&self) -> bool {
+        /* WHY: 描画ループの空回りで待ち時間を使い切らないよう、HTML は最初の描画結果で判定する。 */
+        self.wait_for_html_frame.unwrap_or_else(|| {
+            self.wait_seconds > 0.0
+                && !self.wait_for_document_frame
+                && !self.wait_for_local_image_texture
+                && std::path::Path::new(&self.file_name)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]

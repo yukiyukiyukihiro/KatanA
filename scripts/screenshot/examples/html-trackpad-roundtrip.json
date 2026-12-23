@@ -30,11 +30,7 @@
     },
     {
       "type": "assert_html_browser_frame_contains_rgb",
-      "rgb": [
-        225,
-        23,
-        83
-      ],
+      "rgb": [225, 23, 83],
       "min_pixels": 1000
     },
     {
@@ -69,11 +65,7 @@
     },
     {
       "type": "assert_html_browser_frame_contains_rgb",
-      "rgb": [
-        225,
-        23,
-        83
-      ],
+      "rgb": [225, 23, 83],
       "min_pixels": 1000
     }
   ]

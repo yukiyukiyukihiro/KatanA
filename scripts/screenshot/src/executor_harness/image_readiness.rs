@@ -6,7 +6,7 @@ use super::*;
 pub(super) fn validate_open_file_waits(step: &crate::request::OpenFileStep) -> Result<()> {
     ensure!(
         [
-            step.wait_for_html_frame,
+            step.needs_html_frame(),
             step.wait_for_document_frame,
             step.wait_for_local_image_texture
         ]

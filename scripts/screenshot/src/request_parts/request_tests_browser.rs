@@ -147,3 +147,20 @@
         ));
         Ok(())
     }
+
+    #[test]
+    fn html_open_waits_for_paint_unless_the_request_selects_another_contract() {
+        for (request, expected) in [
+            (r#"{"file_name":"a/index.HTML","wait_seconds":8}"#, true),
+            (r#"{"file_name":"index.htm"}"#, true),
+            (r#"{"file_name":"index.html","wait_for_html_frame":false}"#, false),
+            (r#"{"file_name":"index.html","wait_seconds":0}"#, false),
+            (r#"{"file_name":"index.html","wait_for_document_frame":true}"#, false),
+            (r#"{"file_name":"index.htm","wait_for_local_image_texture":true}"#, false),
+            (r#"{"file_name":"index.html.md"}"#, false),
+            (r#"{"file_name":"index","wait_for_html_frame":true}"#, true),
+        ] {
+            let step: super::OpenFileStep = serde_json::from_str(request).unwrap();
+            assert_eq!(step.needs_html_frame(), expected, "{request}");
+        }
+    }

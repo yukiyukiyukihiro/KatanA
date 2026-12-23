@@ -61,7 +61,7 @@ impl Execution<'_> {
                 self.harness
                     .state_mut()
                     .trigger_action(AppAction::SelectDocument(p.clone()));
-                if s.wait_for_html_frame {
+                if s.needs_html_frame() {
                     let elapsed = wait_for_html_browser_frame(
                         &mut self.harness,
                         self.recording.as_mut(),
