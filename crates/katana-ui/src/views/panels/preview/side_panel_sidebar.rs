@@ -5,6 +5,11 @@ impl PreviewSidePanels<'_> {
     pub(super) fn render_sidebar(&mut self, ui: &mut egui::Ui) {
         let availability = self.sidebar_availability();
         let panel_response = egui::Panel::right("preview_side_bar")
+            /* WHY: 32点の幅に既定の左右余白を加えるとボタンがパネルを押し広げる。 */
+            .frame(
+                egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(0, 2)),
+            )
+            .show_separator_line(false)
             .resizable(false)
             .exact_size(PREVIEW_SIDE_BAR_WIDTH)
             .show_inside(ui, |ui| {

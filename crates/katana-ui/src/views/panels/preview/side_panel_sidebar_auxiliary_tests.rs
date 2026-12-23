@@ -4,6 +4,8 @@ use katana_core::{ai::AiProviderRegistry, plugin::PluginRegistry};
 
 const TEST_VIEWPORT_SIZE: [f32; 2] = [320.0, 240.0];
 
+#[path = "side_panel_sidebar_auxiliary/tests/geometry.rs"]
+mod geometry;
 #[path = "side_panel_sidebar_auxiliary/tests/reload.rs"]
 mod reload_tests;
 

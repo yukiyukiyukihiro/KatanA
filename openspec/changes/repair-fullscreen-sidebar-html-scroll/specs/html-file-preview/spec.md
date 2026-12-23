@@ -1,0 +1,15 @@
+## ADDED Requirements
+
+### Requirement: Responsive vertical browser scrolling
+
+The HTML preview SHALL forward vertical movement over the document once at the displayed scale, preserving ordinary wheel scrolling and modifier gestures.
+
+#### Scenario: Trackpad gesture arrives between updates
+
+- **WHEN** a vertical trackpad movement and its end arrive together during a browser update
+- **THEN** the next browser input includes the actual movement and the host does not add it again on later frames
+
+#### Scenario: Input targets another surface
+
+- **WHEN** the pointer is outside the HTML surface or the user requests zoom
+- **THEN** the HTML preview does not scroll in response
