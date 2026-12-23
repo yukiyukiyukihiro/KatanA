@@ -13,3 +13,17 @@ The HTML preview SHALL forward vertical movement over the document once at the d
 
 - **WHEN** the pointer is outside the HTML surface or the user requests zoom
 - **THEN** the HTML preview does not scroll in response
+
+### Requirement: Document-specific table of contents visibility
+
+The preview SHALL use the active document's operation settings for both pinned and hover-triggered table of contents panels.
+
+#### Scenario: Switch from Markdown to HTML
+
+- **WHEN** the table of contents is open on a Markdown document and the user selects an HTML document
+- **THEN** neither the pinned panel nor the hover overlay covers the HTML preview
+
+#### Scenario: Hover over the disabled control
+
+- **WHEN** the pointer rests on the disabled table of contents control in an HTML preview
+- **THEN** the table of contents remains closed and the same control still works on a supported Markdown document

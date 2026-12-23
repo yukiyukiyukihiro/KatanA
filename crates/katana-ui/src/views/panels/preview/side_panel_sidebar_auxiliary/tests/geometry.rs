@@ -49,7 +49,8 @@ fn assert_visible_icons(shapes: Vec<egui::ClippedPrimitive>, right: f32) {
 fn check_rail(ui: &mut egui::Ui, app: &mut KatanaApp) -> egui::Rect {
     let available = ui.available_rect_before_wrap();
     let mut panels = PreviewSidePanels::new(app);
-    panels.render_sidebar(ui);
+    let availability = panels.sidebar_availability();
+    panels.render_sidebar(ui, availability);
     let rail = panels.sidebar_rect.unwrap();
     let export = panels.export_btn_rect.unwrap();
     let buttons = [

@@ -1,5 +1,6 @@
 pub mod diagrams;
 pub mod footnotes;
+mod fullscreen_sidebar;
 pub mod hover_frame;
 pub mod html_export;
 pub mod menu_availability;
