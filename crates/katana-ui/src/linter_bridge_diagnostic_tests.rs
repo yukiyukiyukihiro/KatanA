@@ -76,3 +76,15 @@ fn evaluate_document_contains_linter_panic_boundary() {
             .all(|diagnostic| diagnostic.rule_id != "MD013")
     );
 }
+
+#[test]
+fn evaluation_failure_returns_no_partial_diagnostics() {
+    let outcome = catch_unwind(|| panic!("private document text"));
+    assert!(MarkdownLinterBridgeOps::translate_evaluation_outcome(outcome).is_empty());
+
+    let diagnostic = diagnostic_with_fix(None);
+    let expected = diagnostic.message.clone();
+    let recovered = MarkdownLinterBridgeOps::translate_evaluation_outcome(Ok(vec![diagnostic]));
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].message, expected);
+}

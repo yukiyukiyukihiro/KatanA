@@ -69,3 +69,28 @@ fn parse_readme_badge_block_structure() {
         assert!(c.is_inline(), "Child {i} should be inline, got {:?}", c);
     }
 }
+
+#[test]
+fn parse_heading_level_from_real_html() {
+    for invalid in ["<h0>zero</h0>", "<h7>seven</h7>", "<h９>wide</h９>"] {
+        assert!(parser().try_parse_heading(invalid).is_none());
+    }
+    let nodes = parser().parse(r#"<h6 align="right">Release <em>notes</em></h6>"#);
+
+    let [
+        HtmlNode::Heading {
+            level,
+            align,
+            children,
+        },
+    ] = nodes.as_slice()
+    else {
+        panic!("Expected one heading node");
+    };
+    assert_eq!(*level, 6);
+    assert_eq!(*align, Some(TextAlign::Right));
+    assert!(matches!(
+        children.as_slice(),
+        [HtmlNode::Text(text), HtmlNode::Emphasis(_)] if text == "Release "
+    ));
+}

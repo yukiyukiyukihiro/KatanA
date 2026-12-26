@@ -123,10 +123,8 @@ impl<'a> HtmlParser<'a> {
             return None;
         }
 
-        let level = match caps.get(1)?.as_str().as_bytes() {
-            [digit @ b'1'..=b'6'] => *digit - b'0',
-            _ => return None,
-        };
+        /* WHY: 見出しの有効範囲は heading の第1キャプチャ [1-6] が決める。 */
+        let level = caps.get(1)?.as_str().bytes().next()? - b'0';
         let attrs = caps.get(2).map(|m: Match| m.as_str()).unwrap_or("");
         const CAP_HEADING_INNER: usize = 3;
         let inner = caps

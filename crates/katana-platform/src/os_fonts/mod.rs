@@ -55,29 +55,33 @@ impl OsFontScanner {
                 return;
             }
         };
-        for entry in entries {
-            match entry {
-                Ok(entry) => Self::scan_entry(entry, fonts),
-                Err(error) => tracing::warn!(%error,?dir,"Cannot read font entry"),
+        let paths = entries.map(|item| {
+            let entry = item?;
+            Ok((entry.path(), entry.file_type()?))
+        });
+        Self::scan_paths(dir, paths, fonts);
+    }
+
+    fn scan_paths(
+        dir: &Path,
+        paths: impl Iterator<Item = std::io::Result<(std::path::PathBuf, fs::FileType)>>,
+        fonts: &mut Vec<(String, String)>,
+    ) {
+        for item in paths {
+            match item {
+                Ok((path, kind)) => Self::scan_entry(&path, kind, fonts),
+                Err(error) => tracing::warn!(%error, ?dir, "Cannot inspect font entry"),
             }
         }
     }
 
-    fn scan_entry(entry: fs::DirEntry, fonts: &mut Vec<(String, String)>) {
-        let file_type = match entry.file_type() {
-            Ok(kind) => kind,
-            Err(error) => {
-                tracing::warn!(%error,path=?entry.path(),"Cannot inspect font entry");
-                return;
-            }
-        };
-        let path = entry.path();
+    fn scan_entry(path: &Path, file_type: fs::FileType, fonts: &mut Vec<(String, String)>) {
         if file_type.is_dir() {
-            Self::scan_directory(&path, fonts);
+            Self::scan_directory(path, fonts);
         } else if file_type.is_file() {
-            Self::append_font_path(&path, fonts);
+            Self::append_font_path(path, fonts);
         } else if file_type.is_symlink() {
-            Self::process_entry(&path, fonts);
+            Self::process_entry(path, fonts);
         }
     }
 

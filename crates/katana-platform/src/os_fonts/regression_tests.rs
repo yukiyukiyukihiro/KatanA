@@ -44,6 +44,18 @@ fn assert_userprofile_font_discovered() {
     assert_eq!(std::path::Path::new(actual), expected);
 }
 
+#[test]
+fn regression_scan_directory_ignores_non_directory_errors() {
+    let root = tempfile::tempdir().unwrap();
+    let not_a_directory = root.path().join("font-file");
+    std::fs::write(&not_a_directory, []).unwrap();
+    let mut fonts = Vec::new();
+
+    OsFontScanner::scan_directory(&not_a_directory, &mut fonts);
+
+    assert!(fonts.is_empty());
+}
+
 #[cfg(target_os = "linux")]
 const fn font_directory() -> &'static str {
     ".local/share/fonts"
@@ -57,4 +69,22 @@ const fn font_directory() -> &'static str {
 #[cfg(target_os = "windows")]
 const fn font_directory() -> &'static str {
     r"AppData\Local\Microsoft\Windows\Fonts"
+}
+
+#[test]
+fn font_scan_continues_when_an_entry_disappears() {
+    let root = tempfile::tempdir().expect("font root");
+    let missing = root.path().join("missing.ttf");
+    let valid = root.path().join("Readable.ttf");
+    std::fs::write(&valid, []).expect("font file");
+    let paths = [missing, valid.clone()].into_iter().map(|path| {
+        let kind = std::fs::symlink_metadata(&path)?.file_type();
+        Ok((path, kind))
+    });
+    let mut fonts = Vec::new();
+    OsFontScanner::scan_paths(root.path(), paths, &mut fonts);
+    assert_eq!(
+        fonts,
+        [("Readable".to_owned(), valid.display().to_string())]
+    );
 }

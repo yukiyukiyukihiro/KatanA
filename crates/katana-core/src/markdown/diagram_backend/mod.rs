@@ -3,6 +3,7 @@ pub mod factory;
 pub mod impls;
 pub mod katana_backend;
 pub mod result;
+mod theme_override;
 pub mod types;
 
 #[cfg(test)]

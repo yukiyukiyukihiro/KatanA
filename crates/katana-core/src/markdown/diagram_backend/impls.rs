@@ -1,6 +1,6 @@
+use super::theme_override::CURRENT_THEME;
 use super::types::*;
 use crate::markdown::color_preset::DiagramColorPreset;
-use std::sync::{OnceLock, RwLock};
 
 impl DiagramBackendId {
     pub fn new(language: DiagramBackendLanguage, implementation: impl Into<String>) -> Self {
@@ -65,7 +65,7 @@ impl DiagramThemeSnapshot {
             is_dark,
             DiagramColorPreset::current(),
         );
-        if let Some(current) = current_theme_override() {
+        if let Some(current) = CURRENT_THEME.snapshot() {
             snapshot.name = current.name;
             snapshot.is_dark = current.is_dark;
             snapshot.background = current.background;
@@ -79,21 +79,11 @@ impl DiagramThemeSnapshot {
     }
 
     pub fn set_current_override(theme: DiagramThemeOverride) {
-        Self::replace_override(Some(theme));
+        CURRENT_THEME.replace(Some(theme));
     }
 
     pub fn clear_current_override() {
-        Self::replace_override(None);
-    }
-
-    fn replace_override(theme: Option<DiagramThemeOverride>) {
-        let store = theme_override_store();
-        let mut guard = store.write().unwrap_or_else(|poison| {
-            tracing::error!(%poison,"Replacing damaged diagram theme");
-            poison.into_inner()
-        });
-        *guard = theme;
-        store.clear_poison();
+        CURRENT_THEME.replace(None);
     }
 
     pub fn from_preset(
@@ -133,21 +123,6 @@ impl DiagramThemeSnapshot {
             self.background, self.name, self.is_dark
         )
     }
-}
-
-fn current_theme_override() -> Option<DiagramThemeOverride> {
-    match theme_override_store().read() {
-        Ok(guard) => guard.clone(),
-        Err(error) => {
-            tracing::error!(%error,"Cannot apply diagram theme override");
-            None
-        }
-    }
-}
-
-fn theme_override_store() -> &'static RwLock<Option<DiagramThemeOverride>> {
-    static CURRENT_THEME: OnceLock<RwLock<Option<DiagramThemeOverride>>> = OnceLock::new();
-    CURRENT_THEME.get_or_init(|| RwLock::new(None))
 }
 
 impl DiagramDocumentContext {

@@ -119,3 +119,26 @@ fn test_search_noise_reduction() {
         WorkspaceSearchOps::search_workspace(&ws, "content", false, false, false, 10);
     assert_eq!(results_content.len(), 1);
 }
+
+#[test]
+fn skips_unreadable_markdown_file_and_searches_remaining_files() {
+    let dir = tempdir().unwrap();
+    let missing_path = dir.path().join("missing.md");
+    let readable_path = dir.path().join("readable.md");
+    std::fs::write(&readable_path, "needle in readable file\n").unwrap();
+
+    let ws = crate::Workspace::new(
+        dir.path().to_path_buf(),
+        vec![
+            crate::workspace::TreeEntry::File { path: missing_path },
+            crate::workspace::TreeEntry::File {
+                path: readable_path.clone(),
+            },
+        ],
+    );
+
+    let results = WorkspaceSearchOps::search_workspace(&ws, "needle", false, false, false, 10);
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].file_path, readable_path);
+    assert_eq!(results[0].snippet, "needle in readable file");
+}

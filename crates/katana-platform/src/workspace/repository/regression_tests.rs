@@ -98,3 +98,21 @@ fn regression_missing_workspace_file_returns_default_state() {
     assert!(logs.contains("Failed to read workspace state"));
     assert!(logs.contains(&format!("{path:?}")));
 }
+
+#[test]
+fn regression_invalid_legacy_settings_logs_migration_error() {
+    if run_with_isolated_logging("regression_invalid_legacy_settings_logs_migration_error") {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let workspace_path = dir.path().join("workspace.json");
+    std::fs::write(dir.path().join("settings.json"), "{invalid legacy json").unwrap();
+
+    let repo = JsonWorkspaceRepository::new(workspace_path);
+    let (state, logs) = load_with_logs(&repo, Level::WARN);
+
+    assert!(state.persisted.is_empty());
+    assert!(state.histories.is_empty());
+    assert!(logs.contains("WARN"));
+    assert!(logs.contains("Cannot migrate legacy workspace"));
+}

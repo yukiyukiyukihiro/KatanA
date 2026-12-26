@@ -128,3 +128,23 @@ fn regression_md013_excluded_code_blocks_leave_rule_active_for_prose() {
     MarkdownLinterOptionsBridgeOps::disable_unsafe_multibyte_md013(&mut options, "a\u{3066}\n");
     assert!(!options.rules.get("MD013").unwrap().enabled);
 }
+
+#[test]
+fn invalid_md013_property_uses_rule_default() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(".markdownlint.json"), r#"{"MD013": true}"#).unwrap();
+    let state = make_state(&dir);
+    let path = dir.path().join("doc.md");
+    let mut options = MarkdownLinterOptionsBridgeOps::load_effective_options(&state, &path);
+
+    let md013 = options.rules.get_mut("MD013").expect("MD013");
+    md013
+        .properties
+        .insert("line_length".into(), "not-a-number".into());
+    let safe = format!("{}\u{3066}\n", "a".repeat(77));
+    MarkdownLinterOptionsBridgeOps::disable_unsafe_multibyte_md013(&mut options, &safe);
+    assert!(options.rules["MD013"].enabled);
+    let split = format!("{}\u{3066}\n", "a".repeat(79));
+    MarkdownLinterOptionsBridgeOps::disable_unsafe_multibyte_md013(&mut options, &split);
+    assert!(!options.rules["MD013"].enabled);
+}
