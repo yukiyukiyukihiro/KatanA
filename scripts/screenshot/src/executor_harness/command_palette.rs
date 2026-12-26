@@ -16,36 +16,59 @@ pub(super) fn run_command_palette(
         AppAction::ToggleCommandPalette
     };
     harness.state_mut().trigger_action(open_action);
-    step_for_seconds(harness, recording.as_deref_mut(), 0.25)?;
+    step_for_seconds(
+        harness,
+        recording.as_deref_mut(),
+        COMMAND_PALETTE_SETTLE_SECONDS,
+    )?;
 
+    type_query(
+        harness,
+        recording.as_deref_mut(),
+        query,
+        keystroke_delay_seconds,
+    )?;
+    step_for_seconds(harness, recording.as_deref_mut(), pause_after_seconds)?;
+
+    if execute_first {
+        execute_first_result(harness)?;
+        step_for_seconds(harness, recording, SEARCH_RESULT_SETTLE_SECONDS)?;
+    }
+
+    Ok(())
+}
+
+fn execute_first_result(harness: &mut Harness<'_, KatanaApp>) -> Result<()> {
+    let first = harness
+        .state_mut()
+        .app_state_mut()
+        .command_palette
+        .results
+        .first()
+        .cloned()
+        .context("command palette had no matching result")?;
+    execute_palette_result(harness, &first);
+    {
+        let app = harness.state_mut().app_state_mut();
+        app.command_palette.is_open = false;
+    }
+    Ok(())
+}
+
+fn type_query(
+    harness: &mut Harness<'_, KatanaApp>,
+    mut recording: Option<&mut ActiveRecording>,
+    query: &str,
+    delay_seconds: f64,
+) -> Result<()> {
     /* WHY: 本体と同じ入力経路で検索し、文書別制御を撮影側へ重複実装しない。 */
     for ch in query.chars() {
         harness
             .input_mut()
             .events
             .push(egui::Event::Text(ch.to_string()));
-        step_for_seconds(harness, recording.as_deref_mut(), keystroke_delay_seconds)?;
+        step_for_seconds(harness, recording.as_deref_mut(), delay_seconds)?;
     }
-
-    step_for_seconds(harness, recording.as_deref_mut(), pause_after_seconds)?;
-
-    if execute_first {
-        let first = harness
-            .state_mut()
-            .app_state_mut()
-            .command_palette
-            .results
-            .first()
-            .cloned()
-            .context("command palette had no matching result")?;
-        execute_palette_result(harness, &first);
-        {
-            let app = harness.state_mut().app_state_mut();
-            app.command_palette.is_open = false;
-        }
-        step_for_seconds(harness, recording, 0.45)?;
-    }
-
     Ok(())
 }
 

@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::path::Path;
 
 const MAX_SOURCE_LINES: usize = 200;
@@ -10,8 +11,9 @@ impl FileLengthOps {
     pub fn lint(path: &Path, _syntax: &syn::File) -> Vec<Violation> {
         let mut violations = Vec::new();
 
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return violations;
+        let content = match LinterSourceOps::read(path) {
+            Ok(content) => content,
+            Err(error) => return vec![error],
         };
         let max_allowed = Self::max_allowed_lines(path);
         let lines = Self::source_line_count(&content);

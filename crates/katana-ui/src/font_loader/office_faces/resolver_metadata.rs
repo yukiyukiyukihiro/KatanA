@@ -95,8 +95,12 @@ impl CandidateMetadata {
         requests: &BTreeMap<RequestKey, FontFaceRequest>,
         selected: &BTreeMap<RequestKey, SelectedFace>,
     ) -> bool {
-        let Ok(face) = FontRef::new(bytes) else {
-            return false;
+        let face = match FontRef::new(bytes) {
+            Ok(face) => face,
+            Err(error) => {
+                tracing::debug!(?error, ?path, "Invalid font metadata");
+                return false;
+            }
         };
         selected_match(&face, index, path, requests)
             .iter()

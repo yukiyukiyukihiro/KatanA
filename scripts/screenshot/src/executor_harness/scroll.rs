@@ -6,6 +6,8 @@ use super::*;
 use crate::request::ScrollStep;
 use egui::{Event, MouseWheelSource, TouchPhase, Vec2};
 
+const SCROLL_SETTLE_FRAMES: usize = 6;
+
 struct BrowserScroll {
     position: egui::Pos2,
     initial: f32,
@@ -75,7 +77,7 @@ impl Execution<'_> {
             .recording
             .as_ref()
             .map(|r| r.fps as f64)
-            .unwrap_or(60.0);
+            .unwrap_or(DEFAULT_CAPTURE_FPS as f64);
         let frames = ((s.duration_seconds * fps) as usize).max(1);
         let delta = scroll_delta(s.direction, s.pixels / frames as f32);
         for frame in 0..frames {
@@ -113,7 +115,7 @@ impl Execution<'_> {
                 Vec2::ZERO,
             ));
         }
-        for _ in 0..6 {
+        for _ in 0..SCROLL_SETTLE_FRAMES {
             self.harness.step();
             maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
             sleep_frame(fps);

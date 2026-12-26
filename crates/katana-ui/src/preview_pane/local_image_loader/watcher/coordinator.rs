@@ -66,9 +66,7 @@ impl WatchRequest {
         }
         let owner = self.owner.upgrade()?;
         let revision = owner
-            .path_revisions
-            .lock()
-            .ok()?
+            .access(&owner.path_revisions)?
             .get(&self.path)
             .copied()
             .unwrap_or(0);

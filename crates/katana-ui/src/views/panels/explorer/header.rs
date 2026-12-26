@@ -1,3 +1,4 @@
+use super::content::ExplorerContent;
 use crate::app_state::AppAction;
 use eframe::egui;
 
@@ -168,11 +169,11 @@ impl<'a> ExplorerHeader<'a> {
         }
     }
     fn new_file_action(ws_root: &std::path::Path) -> AppAction {
-        AppAction::RequestNewFile(ws_root.to_path_buf())
+        ExplorerContent::new_workspace_root_file_action(ws_root)
     }
 
     fn new_directory_action(ws_root: &std::path::Path) -> AppAction {
-        AppAction::RequestNewDirectory(ws_root.to_path_buf())
+        ExplorerContent::new_workspace_root_directory_action(ws_root)
     }
 
     fn panel_icon_button(

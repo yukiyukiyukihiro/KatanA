@@ -55,26 +55,13 @@ impl JsonFileRepository {
 
 impl SettingsRepository for JsonFileRepository {
     fn load(&self) -> AppSettings {
-        match std::fs::read_to_string(&self.path) {
-            Ok(json_str) => {
-                let parsed: Result<serde_json::Value, _> = serde_json::from_str(&json_str);
-                match parsed {
-                    Ok(value) => self.deserialize_settings(value),
-                    Err(e) => {
-                        tracing::error!(
-                            "Failed to parse settings JSON: {}. Path: {:?}",
-                            e,
-                            self.path
-                        );
-                        AppSettings::default()
-                    }
-                }
-            }
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                tracing::error!("Failed to read settings file: {}. Path: {:?}", e, self.path);
+        match crate::stored_file::StoredFile::json(&self.path) {
+            Ok(Some(value)) => self.deserialize_settings(value),
+            Ok(None) => AppSettings::default(),
+            Err(error) => {
+                tracing::error!(%error,path=?self.path,"Failed to load settings");
                 AppSettings::default()
             }
-            Err(_) => AppSettings::default(),
         }
     }
 
@@ -98,7 +85,13 @@ impl SettingsRepository for JsonFileRepository {
         let path = parent
             .join("workspaces")
             .join(format!("{}.json", workspace_key));
-        std::fs::read_to_string(path).ok()
+        match crate::stored_file::StoredFile::text(&path) {
+            Ok(state) => state,
+            Err(error) => {
+                tracing::error!(%error,?path,"Failed to load workspace state");
+                None
+            }
+        }
     }
     fn save_workspace_state(&self, workspace_key: &str, state_json: &str) -> anyhow::Result<()> {
         let parent = self

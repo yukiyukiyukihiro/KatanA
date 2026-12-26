@@ -7,6 +7,26 @@ use katana_markdown_linter::rules::markdown::{
 pub(super) struct RulePropertiesOps;
 
 impl RulePropertiesOps {
+    fn setting_or_default<T: serde::de::DeserializeOwned>(
+        meta: &OfficialRuleMeta,
+        prop: &RuleProperty,
+        config: &MarkdownLintConfig,
+    ) -> Option<T> {
+        if let Some(value) = config.get_rule_property(meta.code, prop.key) {
+            match serde_json::from_value(value.clone()) {
+                Ok(value) => return Some(value),
+                Err(error) => tracing::warn!(%error,key=prop.key,"Invalid lint setting"),
+            }
+        }
+        match serde_json::from_str(prop.default_value) {
+            Ok(default) => Some(default),
+            Err(error) => {
+                tracing::error!(%error,key=prop.key,"Invalid lint rule default");
+                None
+            }
+        }
+    }
+
     pub(super) fn render_string_array_property(
         ui: &mut egui::Ui,
         meta: &katana_markdown_linter::rules::markdown::OfficialRuleMeta,
@@ -14,10 +34,10 @@ impl RulePropertiesOps {
         config: &mut katana_markdown_linter::rules::markdown::config::MarkdownLintConfig,
         target_path: &std::path::Path,
     ) {
-        let mut current_arr: Vec<String> = config
-            .get_rule_property(meta.code, prop.key)
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
-            .unwrap_or_else(|| serde_json::from_str(prop.default_value).unwrap_or_default());
+        let Some(mut current_arr) = Self::setting_or_default::<Vec<String>>(meta, prop, config)
+        else {
+            return;
+        };
 
         let mut changed = false;
 
@@ -34,9 +54,7 @@ impl RulePropertiesOps {
         .show(ui);
 
         if changed {
-            let Ok(json_val) = serde_json::to_value(&current_arr) else {
-                return;
-            };
+            let json_val = serde_json::Value::from(current_arr);
             PropertiesHelpersOps::save_property(ui, meta, prop, json_val, config, target_path);
         }
     }
@@ -95,10 +113,7 @@ impl RulePropertiesOps {
         prop: &RuleProperty,
         config: &MarkdownLintConfig,
     ) -> Option<serde_json::Value> {
-        let mut checked = config
-            .get_rule_property(meta.code, prop.key)
-            .and_then(|v| v.as_bool())
-            .unwrap_or_else(|| serde_json::from_str::<bool>(prop.default_value).unwrap_or(false));
+        let mut checked = Self::setting_or_default::<bool>(meta, prop, config)?;
         let mut changed_by_toggle = false;
 
         /* WHY: Use AlignCenter with interactive=true so the entire row acts like a

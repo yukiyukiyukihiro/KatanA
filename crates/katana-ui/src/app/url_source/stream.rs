@@ -88,10 +88,15 @@ impl UrlResponseCollector {
     }
 
     fn declared_body_size(response: &ehttp::PartialResponse) -> Option<usize> {
-        response
-            .headers
-            .get("content-length")
-            .and_then(|value| value.trim().parse().ok())
+        let value = response.headers.get("content-length")?;
+        match value.trim().parse() {
+            Ok(size) => Some(size),
+            Err(error) => {
+                /* WHY: 不正な長さを信用せず、受信した各チャンクの累積量で上限を守る。 */
+                tracing::debug!(%error,"Invalid content length, enforcing streaming limit");
+                None
+            }
+        }
     }
 
     fn protocol_error(message: &str) -> HtmlSourceError {

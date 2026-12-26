@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::path::Path;
 use syn::{ImplItem, Item, ItemEnum, ItemImpl, ItemStruct};
 
@@ -13,8 +14,9 @@ impl TypeSeparationOps {
         if path_str.contains("/tests/") || path_str.ends_with("tests.rs") {
             return violations;
         }
-        let Ok(source) = std::fs::read_to_string(path) else {
-            return violations;
+        let source = match LinterSourceOps::read(path) {
+            Ok(source) => source,
+            Err(error) => return vec![error],
         };
         let num_lines = source.lines().count();
         if Self::is_whitelisted_type_file(&path_str) || num_lines <= MAX_LENGTH_FOR_MIXED_FILE {

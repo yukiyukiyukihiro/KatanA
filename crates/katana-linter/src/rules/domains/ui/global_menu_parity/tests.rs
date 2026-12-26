@@ -56,9 +56,9 @@ fn invalid_source_stops_the_check() -> std::io::Result<()> {
     let root = tempfile::tempdir()?;
     write_menu(root.path(), GLOBAL, "not valid rust {")?;
     write_menu(root.path(), NATIVE, "fn menu() {}")?;
-    assert!(GlobalMenuParityOps::lint(root.path()).is_empty());
+    assert!(!GlobalMenuParityOps::lint(root.path()).is_empty());
     write_menu(root.path(), GLOBAL, "fn menu() {}")?;
     write_menu(root.path(), NATIVE, "not valid rust {")?;
-    assert!(GlobalMenuParityOps::lint(root.path()).is_empty());
+    assert!(!GlobalMenuParityOps::lint(root.path()).is_empty());
     Ok(())
 }

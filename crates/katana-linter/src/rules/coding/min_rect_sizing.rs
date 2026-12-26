@@ -1,5 +1,5 @@
 use crate::Violation;
-use crate::utils::LinterParserOps;
+use crate::utils::{LinterParserOps, LinterSourceOps};
 use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 
@@ -15,7 +15,10 @@ impl MinRectSizingOps {
             return Vec::new();
         }
 
-        let source = std::fs::read_to_string(path).unwrap_or_default();
+        let source = match LinterSourceOps::read(path) {
+            Ok(source) => source,
+            Err(error) => return vec![error],
+        };
         let lines: Vec<&str> = source.lines().collect();
 
         let mut visitor = MinRectSizingVisitor {
@@ -81,18 +84,26 @@ mod tests {
 
     #[test]
     fn detects_min_rect_width_and_height_leaks() {
-        let syntax = syn::parse_file(
-            r#"
+        let source = r#"
             fn demo(ui: &egui::Ui) {
                 let w = ui.min_rect().width();
                 let h = ui.min_rect().height();
                 let _ = (w, h);
             }
-            "#,
-        )
-        .expect("test source should parse");
+            "#;
+        let fixture = tempfile::NamedTempFile::with_suffix(".rs").expect("fixture");
+        std::fs::write(fixture.path(), source).expect("fixture source");
+        let syntax = syn::parse_file(source).expect("test source should parse");
 
-        let violations = MinRectSizingOps::lint(Path::new("/tmp/demo.rs"), &syntax);
+        let violations = MinRectSizingOps::lint(fixture.path(), &syntax);
         assert_eq!(violations.len(), 2);
+    }
+
+    #[test]
+    fn missing_source_is_reported_instead_of_passing() {
+        let syntax = syn::parse_file("fn demo() {}").expect("test source should parse");
+        let violations = MinRectSizingOps::lint(Path::new("missing-min-rect.rs"), &syntax);
+        assert_eq!(violations.len(), 1);
+        assert!(violations[0].message.contains("Linter input read error"));
     }
 }

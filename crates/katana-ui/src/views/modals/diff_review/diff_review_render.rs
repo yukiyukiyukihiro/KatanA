@@ -9,20 +9,6 @@ const FOOTER_TOP_SPACING: f32 = 12.0;
 const MIN_DIFF_VIEWER_HEIGHT: f32 = 200.0;
 
 impl<'a> DiffReviewModal<'a> {
-    pub(super) fn render_viewer(
-        ui: &mut egui::Ui,
-        file: &DiffReviewFile,
-        path: &str,
-        mode: &mut DiffViewMode,
-    ) {
-        if let Some(DiffViewerAction::ChangeMode(next_mode)) =
-            Self::show_diff_viewer(ui, file, *mode, Some(path.to_string()))
-        {
-            *mode = next_mode;
-        }
-        ui.add_space(FOOTER_TOP_SPACING);
-    }
-
     pub(super) fn render_tab_body(
         ui: &mut egui::Ui,
         file: &DiffReviewFile,

@@ -12,7 +12,7 @@ use super::*;
 
 impl Execution<'_> {
     pub(super) fn export_png(&mut self, s: &crate::request::ExportPngStep) -> Result<()> {
-        // Get the active document's markdown content and path
+        /* WHY: 既存のアクティブ文書から内容とパスを取得して検証対象を固定する。 */
         let doc_info = self
             .harness
             .state_mut()
@@ -51,66 +51,91 @@ impl Execution<'_> {
                     &s.file_name,
                 )
             });
-        match path {
-            Some(p) => {
-                let previous_frame = html_browser_frame_identity(&mut self.harness);
-                let previous_document_frame = document_frame_identity(&mut self.harness);
-                let previous_document_failure =
-                    self.harness.state_mut().document_failure_for_test();
-                validate_open_file_waits(s)?;
-                self.harness
-                    .state_mut()
-                    .trigger_action(AppAction::SelectDocument(p.clone()));
-                if s.needs_html_frame() {
-                    let elapsed = wait_for_html_browser_frame(
-                        &mut self.harness,
-                        self.recording.as_mut(),
-                        previous_frame,
-                        s.wait_seconds,
-                    )?;
-                    assert_first_frame_latency("HTML browser", elapsed, s.max_first_frame_seconds)?;
-                    self.observed_frames.html = self.observed_frames.html.saturating_add(1);
-                } else if s.wait_for_document_frame {
-                    let (elapsed, frame) = wait_for_document_frame(
-                        &mut self.harness,
-                        self.recording.as_mut(),
-                        previous_document_frame,
-                        previous_document_failure,
-                        s.wait_seconds,
-                    )?;
-                    assert_first_frame_latency("document", elapsed, s.max_first_frame_seconds)?;
-                    assert_document_frame(
-                        s.expected_document_format.as_deref(),
-                        s.expected_document_item_count,
-                        s.expected_document_node_kind.as_deref(),
-                        &frame,
-                    )?;
-                    self.observed_frames.document = self.observed_frames.document.saturating_add(1);
-                } else if s.wait_for_local_image_texture {
-                    wait_for_local_image_frame(
-                        &mut self.harness,
-                        self.recording.as_mut(),
-                        &p,
-                        s.wait_seconds,
-                    )?;
-                } else {
-                    let fps = self
-                        .recording
-                        .as_ref()
-                        .map(|r| r.fps as f64)
-                        .unwrap_or(60.0);
-                    let frames = ((s.wait_seconds * fps) as usize).max(30);
-                    for _ in 0..frames {
-                        self.harness.step();
-                        maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
-                    }
-                }
-            }
-            None => {
-                bail!("file {:?} not found in workspace tree", s.file_name);
-            }
-        }
+        let path = path.context(format!(
+            "file {:?} not found in workspace tree",
+            s.file_name
+        ))?;
+        self.open_file_path(s, path)?;
 
+        Ok(())
+    }
+
+    fn open_file_path(&mut self, s: &crate::request::OpenFileStep, path: PathBuf) -> Result<()> {
+        validate_open_file_waits(s)?;
+        let previous_frame = html_browser_frame_identity(&mut self.harness);
+        let previous_document_frame = document_frame_identity(&mut self.harness);
+        let previous_document_failure = self.harness.state_mut().document_failure_for_test();
+        self.harness
+            .state_mut()
+            .trigger_action(AppAction::SelectDocument(path.clone()));
+        if s.needs_html_frame() {
+            self.wait_for_html_file(s, previous_frame)?;
+        } else if s.wait_for_document_frame {
+            self.wait_for_document_file(s, previous_document_frame, previous_document_failure)?;
+        } else if s.wait_for_local_image_texture {
+            wait_for_local_image_frame(
+                &mut self.harness,
+                self.recording.as_mut(),
+                &path,
+                s.wait_seconds,
+            )?;
+        } else {
+            self.wait_for_file_frames(s.wait_seconds)?;
+        }
+        Ok(())
+    }
+
+    fn wait_for_html_file(
+        &mut self,
+        s: &crate::request::OpenFileStep,
+        previous: Option<HtmlBrowserFrameIdentity>,
+    ) -> Result<()> {
+        let elapsed = wait_for_html_browser_frame(
+            &mut self.harness,
+            self.recording.as_mut(),
+            previous,
+            s.wait_seconds,
+        )?;
+        assert_first_frame_latency("HTML browser", elapsed, s.max_first_frame_seconds)?;
+        self.observed_frames.html = self.observed_frames.html.saturating_add(1);
+        Ok(())
+    }
+
+    fn wait_for_document_file(
+        &mut self,
+        s: &crate::request::OpenFileStep,
+        previous: Option<DocumentFrameIdentity>,
+        failure: Option<String>,
+    ) -> Result<()> {
+        let (elapsed, frame) = wait_for_document_frame(
+            &mut self.harness,
+            self.recording.as_mut(),
+            previous,
+            failure,
+            s.wait_seconds,
+        )?;
+        assert_first_frame_latency("document", elapsed, s.max_first_frame_seconds)?;
+        assert_document_frame(
+            s.expected_document_format.as_deref(),
+            s.expected_document_item_count,
+            s.expected_document_node_kind.as_deref(),
+            &frame,
+        )?;
+        self.observed_frames.document = self.observed_frames.document.saturating_add(1);
+        Ok(())
+    }
+
+    fn wait_for_file_frames(&mut self, seconds: f64) -> Result<()> {
+        let fps = self
+            .recording
+            .as_ref()
+            .map(|r| r.fps as f64)
+            .unwrap_or(DEFAULT_CAPTURE_FPS as f64);
+        let frames = ((seconds * fps) as usize).max(MINIMUM_WAIT_FRAMES);
+        for _ in 0..frames {
+            self.harness.step();
+            maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
+        }
         Ok(())
     }
 }

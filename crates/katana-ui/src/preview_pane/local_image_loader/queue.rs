@@ -12,7 +12,7 @@ impl LocalImageLoader {
         };
         let generation = self.generation();
         let revision = self.path_revision(&key.path);
-        let Ok(mut pending) = self.inner.pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.pending) else {
             return LocalImageStatus::Failed("image loader unavailable".to_owned());
         };
         pending.insert(key.clone());

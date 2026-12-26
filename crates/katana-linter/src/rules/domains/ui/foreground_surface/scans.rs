@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::path::{Path, PathBuf};
 
 pub(super) struct ForegroundSurfaceScanOps;
@@ -7,15 +8,19 @@ impl ForegroundSurfaceScanOps {
     pub(super) fn lint(workspace_root: &Path, violations: &mut Vec<Violation>) {
         let ui_src = workspace_root.join("crates/katana-ui/src");
         let mut files = Vec::new();
-        Self::collect_rust_files(&ui_src, &mut files);
+        Self::collect_rust_files(&ui_src, &mut files, violations);
         Self::lint_foreground_area_contract(&files, violations);
         Self::lint_direct_window_contract(&files, violations);
     }
 
     fn lint_foreground_area_contract(files: &[PathBuf], violations: &mut Vec<Violation>) {
         for file in files {
-            let Ok(source) = std::fs::read_to_string(file) else {
-                continue;
+            let source = match LinterSourceOps::read(file) {
+                Ok(source) => source,
+                Err(error) => {
+                    violations.push(error);
+                    continue;
+                }
             };
             if !Self::has_foreground_area(&source) || Self::is_guarded_foreground_area(&source) {
                 continue;
@@ -32,8 +37,12 @@ impl ForegroundSurfaceScanOps {
 
     fn lint_direct_window_contract(files: &[PathBuf], violations: &mut Vec<Violation>) {
         for file in files {
-            let Ok(source) = std::fs::read_to_string(file) else {
-                continue;
+            let source = match LinterSourceOps::read(file) {
+                Ok(source) => source,
+                Err(error) => {
+                    violations.push(error);
+                    continue;
+                }
             };
             if !source.contains("egui::Window::new") || Self::is_known_window_surface(file) {
                 continue;
@@ -48,15 +57,29 @@ impl ForegroundSurfaceScanOps {
         }
     }
 
-    fn collect_rust_files(dir: &Path, files: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
+    fn collect_rust_files(dir: &Path, files: &mut Vec<PathBuf>, violations: &mut Vec<Violation>) {
+        let entries = match LinterSourceOps::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(error) => {
+                violations.push(error);
+                return;
+            }
         };
 
-        for entry in entries.flatten() {
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    violations.push(LinterSourceOps::missing(
+                        dir.to_path_buf(),
+                        error.to_string(),
+                    ));
+                    continue;
+                }
+            };
             let path = entry.path();
             if path.is_dir() {
-                Self::collect_rust_files(&path, files);
+                Self::collect_rust_files(&path, files, violations);
                 continue;
             }
             if path.extension().and_then(|it| it.to_str()) == Some("rs") {

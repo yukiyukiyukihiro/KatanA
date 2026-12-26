@@ -4223,13 +4223,11 @@ dependencies = [
 
 [[package]]
 name = "katana-ast-lint"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70314f2371ec4509e02acb65c9376a6baab8273f0bd2346c761439000a6e2faa"
+checksum = "acc6f255c2b05f43d1c425f515e026dc11486b2713f56bb8c17b7eaf634395ba"
 dependencies = [
- "chrono",
  "ignore",
- "once_cell",
  "proc-macro2",
  "regex",
  "serde",
@@ -4293,9 +4291,9 @@ dependencies = [
 
 [[package]]
 name = "katana-document-viewer"
-version = "0.5.18"
+version = "0.5.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "855bd1c16e65e676f96e3593ffa2c40893019b518ffead27024f74eec3bde49a"
+checksum = "370a2359520ef4c968ec4a7eecacb701da7bb5a7f93fa846689efd20a5dde965"
 dependencies = [
  "cap-std",
  "cosmic-text",
@@ -4381,9 +4379,9 @@ dependencies = [
 
 [[package]]
 name = "katana-markdown-model"
-version = "0.2.5"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "813d3f2cbac2ab2876678b66151cbb45f925252a8629c2c91a45b0b34a0215d0"
+checksum = "cdd6d77499c86f0b355f57ca37a70f8179e6af62a908c6e6471987ac422198b8"
 dependencies = [
  "serde",
  "serde_json",

@@ -30,18 +30,9 @@ fn test_integration_editor_line_numbers_and_highlight() {
     harness.step();
     harness.step();
 
-    let count_1 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        harness.query_all_by_label("1").count()
-    }))
-    .unwrap_or(0);
-    let count_2 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        harness.query_all_by_label("2").count()
-    }))
-    .unwrap_or(0);
-    let count_3 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        harness.query_all_by_label("3").count()
-    }))
-    .unwrap_or(0);
+    let count_1 = harness.query_all_by_label("1").count();
+    let count_2 = harness.query_all_by_label("2").count();
+    let count_3 = harness.query_all_by_label("3").count();
 
     assert!(count_1 > 0, "Line number 1 should be visible");
     assert!(count_2 > 0, "Line number 2 should be visible");

@@ -3,6 +3,17 @@ use crate::cache::PersistentEntryEnvelope;
 use tempfile::TempDir;
 
 #[test]
+fn unreadable_legacy_cache_is_preserved_for_retry() -> std::io::Result<()> {
+    let root = TempDir::new()?;
+    let path = root.path().join("cache.json");
+    let invalid_utf8 = [0xff, 0xfe];
+    std::fs::write(&path, invalid_utf8)?;
+    DefaultCacheService::init_and_migrate(&path, &root.path().join("kv"));
+    assert_eq!(std::fs::read(path)?, invalid_utf8);
+    Ok(())
+}
+
+#[test]
 fn test_legacy_migration() {
     let tmp = TempDir::new().unwrap();
     let cache_json_path = tmp.path().join("cache.json");

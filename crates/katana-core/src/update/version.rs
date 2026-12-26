@@ -39,19 +39,23 @@ impl UpdateOps {
         Self::compare_versions(current, latest) < 0
     }
 
+    fn version_parts(version: &str) -> Result<Vec<u32>, std::num::ParseIntError> {
+        version
+            .strip_prefix('v')
+            .unwrap_or(version)
+            .split(['.', '-'])
+            .map(str::parse)
+            .collect()
+    }
+
     pub fn compare_versions(a: &str, b: &str) -> i8 {
-        let parse_parts = |version: &str| -> Vec<u32> {
-            version
-                .trim_start_matches('v')
-                .split(['.', '-'])
-                .filter(|part| !part.is_empty())
-                .map(|part| part.parse::<u32>().unwrap_or(0))
-                .collect()
+        let (a_parts, b_parts) = match (Self::version_parts(a), Self::version_parts(b)) {
+            (Ok(current), Ok(candidate)) => (current, candidate),
+            (Err(error), _) | (_, Err(error)) => {
+                tracing::warn!(%error, "Cannot compare invalid release numbers");
+                return 0;
+            }
         };
-
-        let a_parts = parse_parts(a);
-        let b_parts = parse_parts(b);
-
         for (va, vb) in a_parts.iter().zip(b_parts.iter()) {
             if va != vb {
                 return if va > vb { 1 } else { -1 };

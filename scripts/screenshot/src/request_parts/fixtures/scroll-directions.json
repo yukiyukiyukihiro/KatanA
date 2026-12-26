@@ -1,0 +1,30 @@
+{
+  "schema_version": "1",
+  "name": "four-axis-scroll",
+  "steps": [
+    {
+      "type": "scroll",
+      "direction": "up",
+      "pixels": 10.0,
+      "duration_seconds": 0.1
+    },
+    {
+      "type": "scroll",
+      "direction": "down",
+      "pixels": 10.0,
+      "duration_seconds": 0.1
+    },
+    {
+      "type": "scroll",
+      "direction": "left",
+      "pixels": 10.0,
+      "duration_seconds": 0.1
+    },
+    {
+      "type": "scroll",
+      "direction": "right",
+      "pixels": 10.0,
+      "duration_seconds": 0.1
+    }
+  ]
+}

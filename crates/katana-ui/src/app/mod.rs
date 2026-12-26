@@ -27,6 +27,8 @@ pub mod export;
 pub mod export_poll;
 #[cfg(test)]
 mod export_tests;
+#[cfg(test)]
+mod helper_marker;
 pub(crate) mod image_document;
 pub mod preview;
 #[cfg(test)]

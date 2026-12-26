@@ -34,13 +34,15 @@ mod ffi {
     pub const TAG_ZOOM_IN: i32 = 35;
     pub const TAG_ZOOM_OUT: i32 = 36;
     pub const TAG_PASTE_CLIPBOARD_IMAGE: i32 = 37;
-    #[allow(dead_code)]
+    unsafe extern "C" {
+        pub fn katana_poll_menu_action() -> i32;
+    }
+
+    #[cfg(not(test))]
     unsafe extern "C" {
         pub fn katana_setup_native_menu();
-        pub fn katana_poll_menu_action() -> i32;
         pub fn katana_set_app_icon_png(png_data: *const u8, png_len: std::ffi::c_ulong);
         pub fn katana_set_process_name();
-        pub fn native_free_menu_actions();
         pub fn katana_update_menu_strings(
             file: *const std::ffi::c_char,
             open_workspace: *const std::ffi::c_char,

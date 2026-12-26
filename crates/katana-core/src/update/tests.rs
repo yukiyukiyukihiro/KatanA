@@ -21,6 +21,14 @@ fn test_is_newer_version() {
 }
 
 #[test]
+fn invalid_release_parts_never_offer_an_upgrade() {
+    for bad in ["v1.bad.0", "1..0", "v4294967296.0", "1.2-"] {
+        assert!(!UpdateOps::is_newer_version("0.1.0", bad));
+        assert!(!UpdateOps::is_newer_version(bad, "2.0.0"));
+    }
+}
+
+#[test]
 fn test_update_manager_initial_state() {
     let target = std::path::PathBuf::from("/Applications/KatanA.app");
     let manager = UpdateManager::new("0.6.4".to_string(), target.clone());

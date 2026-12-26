@@ -50,23 +50,10 @@ fn wait_bounded(
 ) -> Result<CommandResult> {
     let deadline = Instant::now() + OBSERVER_TIMEOUT;
     loop {
-        let over_limit = match output_limit_exceeded(stdout_path, stderr_path) {
-            Ok(value) => value,
-            Err(error) => return Err(reap_after_error(child, error)),
-        };
-        if over_limit {
-            let status = stop_and_reap(child)?;
-            return Ok(CommandResult {
-                status,
-                timed_out: false,
-                output_limit_exceeded: true,
-            });
+        if checked_output_limit(child, stdout_path, stderr_path)? {
+            return stopped(child, true, false);
         }
-        let waited = match child.try_wait() {
-            Ok(status) => status,
-            Err(error) => return Err(reap_after_error(child, error.into())),
-        };
-        if let Some(status) = waited {
+        if let Some(status) = try_wait(child)? {
             return Ok(CommandResult {
                 status,
                 timed_out: false,
@@ -74,15 +61,33 @@ fn wait_bounded(
             });
         }
         if Instant::now() >= deadline {
-            let status = stop_and_reap(child)?;
-            return Ok(CommandResult {
-                status,
-                timed_out: true,
-                output_limit_exceeded: false,
-            });
+            return stopped(child, false, true);
         }
         sleep(POLL_INTERVAL);
     }
+}
+
+fn checked_output_limit(child: &mut Child, stdout: &Path, stderr: &Path) -> Result<bool> {
+    output_limit_exceeded(stdout, stderr).map_err(|error| reap_after_error(child, error))
+}
+
+fn try_wait(child: &mut Child) -> Result<Option<ExitStatus>> {
+    match child.try_wait() {
+        Ok(status) => Ok(status),
+        Err(error) => Err(reap_after_error(child, error.into())),
+    }
+}
+
+fn stopped(
+    child: &mut Child,
+    output_limit_exceeded: bool,
+    timed_out: bool,
+) -> Result<CommandResult> {
+    Ok(CommandResult {
+        status: stop_and_reap(child)?,
+        timed_out,
+        output_limit_exceeded,
+    })
 }
 
 fn output_limit_exceeded(stdout: &Path, stderr: &Path) -> Result<bool> {

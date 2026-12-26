@@ -138,8 +138,5 @@ fn write_helper(path: &Path) {
 
 fn wait_for_helper(marker: &Path) {
     let deadline = Instant::now() + HELPER_LIMIT;
-    while std::fs::read_to_string(marker).ok().as_deref() != Some("ready") {
-        assert!(Instant::now() < deadline, "helper did not start");
-        std::thread::yield_now();
-    }
+    crate::app::helper_marker::HelperMarker::wait(marker, "ready", deadline);
 }

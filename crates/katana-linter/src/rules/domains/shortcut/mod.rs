@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -7,8 +8,9 @@ pub struct ShortcutOps;
 impl ShortcutOps {
     pub fn lint(root: &Path) -> Vec<Violation> {
         let os_command_path = root.join("crates/katana-ui/resources/os_commands.json");
-        let Some((content, obj)) = Self::load_commands(&os_command_path) else {
-            return Vec::new();
+        let (content, obj) = match Self::load_commands(&os_command_path) {
+            Ok(commands) => commands,
+            Err(error) => return vec![error],
         };
         let mut violations = Vec::new();
         let mut seen_shortcuts = HashMap::new();
@@ -23,10 +25,17 @@ impl ShortcutOps {
         violations
     }
 
-    fn load_commands(path: &Path) -> Option<(String, serde_json::Map<String, serde_json::Value>)> {
-        let content = std::fs::read_to_string(path).ok()?;
-        let parsed = serde_json::from_str::<serde_json::Value>(&content).ok()?;
-        Some((content, parsed.as_object()?.clone()))
+    fn load_commands(
+        path: &Path,
+    ) -> Result<(String, serde_json::Map<String, serde_json::Value>), Violation> {
+        let content = LinterSourceOps::read(path)?;
+        let parsed = serde_json::from_str::<serde_json::Value>(&content).map_err(|error| {
+            LinterSourceOps::missing(path.to_path_buf(), format!("invalid JSON: {error}"))
+        })?;
+        let object = parsed.as_object().ok_or_else(|| {
+            LinterSourceOps::missing(path.to_path_buf(), "expected a JSON object")
+        })?;
+        Ok((content, object.clone()))
     }
 
     fn scan_commands(

@@ -30,11 +30,15 @@ impl DocSearchOps {
             return Vec::new();
         }
 
-        let Ok(re) = regex::RegexBuilder::new(&regex::escape(query))
+        let re = match regex::RegexBuilder::new(&regex::escape(query))
             .case_insensitive(true)
             .build()
-        else {
-            return Vec::new();
+        {
+            Ok(re) => re,
+            Err(error) => {
+                tracing::warn!(%error, "Cannot compile document search expression");
+                return Vec::new();
+            }
         };
 
         let byte_ranges = Self::markdown_search_ranges(content, &re);

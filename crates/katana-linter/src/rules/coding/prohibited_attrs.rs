@@ -27,33 +27,39 @@ impl ProhibitedAttributesVisitor {
     }
 
     fn check_attrs(&mut self, attrs: &[syn::Attribute]) {
-        for attr in attrs {
+        for attr in attrs.iter().filter(|attr| attr.path().is_ident("allow")) {
             self.check_single_attr(attr);
         }
     }
 
     fn check_single_attr(&mut self, attr: &syn::Attribute) {
-        if !attr.path().is_ident("allow") {
-            return;
-        }
-        let Ok(nested) = attr.parse_args_with(
+        let nested = match attr.parse_args_with(
             syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
-        ) else {
-            return;
-        };
-        for meta in nested {
-            if let syn::Meta::Path(path) = meta
-                && path.is_ident("dead_code")
-            {
+        ) {
+            Ok(nested) => nested,
+            Err(error) => {
+                let (line, column) = crate::utils::LinterParserOps::span_location(error.span());
                 self.violations.push(Violation {
                     file: self.file.clone(),
-                    line: attr.span().start().line,
-                    column: attr.span().start().column,
-                    message:
-                        "Prohibited attribute: #[allow(dead_code)] is NOT allowed by system policy."
-                            .to_string(),
+                    line,
+                    column,
+                    message: format!("Invalid allow attribute: {error}"),
                 });
+                return;
             }
+        };
+        if nested
+            .iter()
+            .any(|meta| matches!(meta,syn::Meta::Path(path) if path.is_ident("dead_code")))
+        {
+            self.violations.push(Violation {
+                file: self.file.clone(),
+                line: attr.span().start().line,
+                column: attr.span().start().column,
+                message:
+                    "Prohibited attribute: #[allow(dead_code)] is NOT allowed by system policy."
+                        .to_string(),
+            });
         }
     }
 }

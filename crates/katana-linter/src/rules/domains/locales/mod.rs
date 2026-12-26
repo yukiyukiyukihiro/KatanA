@@ -64,7 +64,10 @@ impl LocaleOps {
     fn get_locale_files_or_error(
         locale_dir: &Path,
     ) -> Result<Vec<std::path::PathBuf>, Vec<Violation>> {
-        let locale_files = LocaleDiscoveryOps::collect_locale_json_files(locale_dir);
+        let locale_files = match LocaleDiscoveryOps::collect_locale_json_files(locale_dir) {
+            Ok(files) => files,
+            Err(error) => return Err(vec![error]),
+        };
         if locale_files.is_empty() {
             return Err(vec![crate::utils::ViolationReporterOps::locale_violation(
                 locale_dir,

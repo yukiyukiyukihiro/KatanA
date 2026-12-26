@@ -44,7 +44,7 @@ fn render_shortcut_value(ui: &mut egui::Ui, raw_shortcut: &str) {
 impl ShortcutFacade {
     fn get_dictionary() -> std::collections::HashMap<String, OsCommand> {
         let json = include_str!("../resources/os_commands.json");
-        serde_json::from_str(json).unwrap_or_default()
+        serde_json::from_str(json).expect("validated built-in OS command dictionary")
     }
 
     fn resolve_display(

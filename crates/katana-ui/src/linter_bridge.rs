@@ -54,7 +54,10 @@ impl MarkdownLinterBridgeOps {
                 &options.rules,
             )
         }))
-        .unwrap_or_default()
+        .unwrap_or_else(|_| {
+            tracing::error!("Markdown evaluation panicked, no diagnostics available");
+            Vec::new()
+        })
     }
 
     #[cfg(test)]

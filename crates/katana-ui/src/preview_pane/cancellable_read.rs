@@ -11,8 +11,12 @@ impl<F: Fn() -> bool> ReadCancellation<F> {
         Self { cancelled }
     }
 
+    pub(super) fn is_cancelled(&self) -> bool {
+        (self.cancelled)()
+    }
+
     pub(super) fn check(&self) -> std::io::Result<()> {
-        if (self.cancelled)() {
+        if self.is_cancelled() {
             /* WHY: Interruptedはread_to_endが再試行するため、取消では再試行させない。 */
             Err(std::io::Error::other("local preview request was cancelled"))
         } else {

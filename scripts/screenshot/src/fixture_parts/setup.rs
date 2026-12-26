@@ -8,53 +8,76 @@ pub struct FixtureEnv {
     pub workspace_dir: Option<PathBuf>,
 }
 
-pub fn setup(fixture: &Fixture, tmp_root: &Path) -> Result<FixtureEnv> {
-    if let Some(size) = fixture.settings.font_size {
+impl FixtureEnv {
+    pub fn setup(fixture: &Fixture, tmp_root: &Path) -> Result<FixtureEnv> {
+        validate_font_size(fixture.settings.font_size)?;
+        let home_dir = tmp_root.join("home");
+        std::fs::create_dir_all(&home_dir)?;
+        let workspace_dir = prepare_workspace(fixture, tmp_root)?;
+        let cfg_dir = config_dir(&home_dir);
+        std::fs::create_dir_all(&cfg_dir)?;
+        write_settings(&cfg_dir, &fixture.settings, workspace_dir.as_deref())?;
+        Ok(FixtureEnv {
+            config_dir: cfg_dir,
+            workspace_dir,
+        })
+    }
+}
+
+fn validate_font_size(size: Option<f32>) -> Result<()> {
+    if let Some(size) = size {
         anyhow::ensure!(
             size.is_finite() && (8.0..=32.0).contains(&size),
             "fixture font_size must be between 8 and 32"
         );
     }
-    let home_dir = tmp_root.join("home");
-    std::fs::create_dir_all(&home_dir)?;
+    Ok(())
+}
 
-    let workspace_dir = if fixture.workspace_files.is_empty() && fixture.workspace_dir.is_none() {
-        None
-    } else {
-        let dir = tmp_root.join("workspace");
-        std::fs::create_dir_all(&dir)?;
-        let resolved = match &fixture.workspace_dir {
-            Some(p) => {
-                let r = PathBuf::from(p)
-                    .canonicalize()
-                    .with_context(|| format!("fixture.workspace_dir not found: {p}"))?;
-                anyhow::ensure!(r.is_dir(), "fixture.workspace_dir is not a directory: {p}");
-                r
-            }
-            None => {
-                for wf in &fixture.workspace_files {
-                    write_workspace_file(wf, &dir)?;
-                }
-                dir
-            }
-        };
-        Some(resolved)
-    };
-
-    let cfg_dir = config_dir(&home_dir);
-    std::fs::create_dir_all(&cfg_dir)?;
-    let settings_json = build_settings_json(&fixture.settings, workspace_dir.as_deref());
-    let mut settings_value: serde_json::Value = serde_json::from_str(&settings_json)?;
-    if let Some(size) = fixture.settings.font_size {
-        settings_value["font"] = serde_json::json!({ "size": size });
+fn prepare_workspace(fixture: &Fixture, tmp_root: &Path) -> Result<Option<PathBuf>> {
+    if fixture.workspace_files.is_empty() && fixture.workspace_dir.is_none() {
+        return Ok(None);
     }
-    let settings_json = serde_json::to_vec_pretty(&settings_value)?;
-    std::fs::write(cfg_dir.join("settings.json"), settings_json)?;
+    let dir = tmp_root.join("workspace");
+    std::fs::create_dir_all(&dir)?;
+    let resolved = match &fixture.workspace_dir {
+        Some(path) => canonical_workspace(path)?,
+        None => {
+            for file in &fixture.workspace_files {
+                write_workspace_file(file, &dir)?;
+            }
+            dir
+        }
+    };
+    Ok(Some(resolved))
+}
 
-    Ok(FixtureEnv {
-        config_dir: cfg_dir,
-        workspace_dir,
-    })
+fn canonical_workspace(path: &str) -> Result<PathBuf> {
+    let resolved = PathBuf::from(path)
+        .canonicalize()
+        .with_context(|| format!("fixture.workspace_dir not found: {path}"))?;
+    anyhow::ensure!(
+        resolved.is_dir(),
+        "fixture.workspace_dir is not a directory: {path}"
+    );
+    Ok(resolved)
+}
+
+fn write_settings(
+    cfg_dir: &Path,
+    settings: &FixtureSettings,
+    workspace: Option<&Path>,
+) -> Result<()> {
+    let json = build_settings_json(settings, workspace);
+    let mut value: serde_json::Value = serde_json::from_str(&json)?;
+    if let Some(size) = settings.font_size {
+        value["font"] = serde_json::json!({ "size": size });
+    }
+    std::fs::write(
+        cfg_dir.join("settings.json"),
+        serde_json::to_vec_pretty(&value)?,
+    )?;
+    Ok(())
 }
 
 fn write_workspace_file(file: &WorkspaceFile, workspace_dir: &Path) -> Result<()> {

@@ -19,6 +19,17 @@ fn make_app() -> KatanaApp {
 }
 
 #[test]
+fn unreadable_image_reports_error_without_creating_a_document() {
+    let mut app = make_app();
+    let dir = tempfile::tempdir().unwrap();
+    app.ingest_image_path(&dir.path().join("missing.png"));
+    assert!(
+        matches!(&app.state.layout.status_message,Some((message,crate::app_state::StatusType::Error)) if !message.is_empty())
+    );
+    assert!(app.state.document.open_documents.is_empty());
+}
+
+#[test]
 fn test_resolve_image_ingest_paths() {
     let doc_path = PathBuf::from("/users/doc/notes.md");
     let (dest, md) =

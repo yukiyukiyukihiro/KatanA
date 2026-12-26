@@ -26,39 +26,45 @@ pub(super) fn local_image_frame_size(
     let manager = ctx.tex_manager();
     let manager = manager.read();
     for clipped in shapes {
-        if !clipped.clip_rect.is_positive() {
+        let Some(texture_id) = texture_id_for_shape(clipped) else {
+            continue;
+        };
+        let Some(meta) = manager.meta(texture_id) else {
+            continue;
+        };
+        if !meta.name.starts_with("local_image_") {
             continue;
         }
-        let texture_id = match &clipped.shape {
-            egui::Shape::Mesh(mesh)
-                if !mesh.indices.is_empty() && clipped.clip_rect.intersects(mesh.calc_bounds()) =>
-            {
-                Some(mesh.texture_id)
-            }
-            egui::Shape::Rect(rect)
-                if rect.rect.is_positive() && clipped.clip_rect.intersects(rect.rect) =>
-            {
-                rect.brush.as_ref().map(|brush| brush.fill_texture_id)
-            }
-            _ => None,
-        };
-        if let Some(texture_id) = texture_id {
-            if let Some(meta) = manager.meta(texture_id) {
-                if meta.name.starts_with("local_image_") {
-                    let limit = ctx.input(|input| input.max_texture_side);
-                    ensure!(
-                        meta.resolution
-                            .iter()
-                            .all(|side| *side > 0 && *side <= limit),
-                        "local image texture {:?} exceeds device limit {limit}",
-                        meta.resolution
-                    );
-                    return Ok(Some(meta.resolution));
-                }
-            }
-        }
+        let limit = ctx.input(|input| input.max_texture_side);
+        ensure!(
+            meta.resolution
+                .iter()
+                .all(|side| *side > 0 && *side <= limit),
+            "local image texture {:?} exceeds device limit {limit}",
+            meta.resolution
+        );
+        return Ok(Some(meta.resolution));
     }
     Ok(None)
+}
+
+fn texture_id_for_shape(clipped: &egui::epaint::ClippedShape) -> Option<egui::TextureId> {
+    if !clipped.clip_rect.is_positive() {
+        return None;
+    }
+    match &clipped.shape {
+        egui::Shape::Mesh(mesh)
+            if !mesh.indices.is_empty() && clipped.clip_rect.intersects(mesh.calc_bounds()) =>
+        {
+            Some(mesh.texture_id)
+        }
+        egui::Shape::Rect(rect)
+            if rect.rect.is_positive() && clipped.clip_rect.intersects(rect.rect) =>
+        {
+            rect.brush.as_ref().map(|brush| brush.fill_texture_id)
+        }
+        _ => None,
+    }
 }
 
 pub(super) fn wait_for_local_image_frame(
@@ -76,26 +82,34 @@ pub(super) fn wait_for_local_image_frame(
     loop {
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        if harness
-            .state_mut()
-            .app_state_for_test()
-            .active_path()
-            .as_deref()
-            == Some(path)
-        {
-            if let Some(size) = local_image_frame_size(&harness.ctx, &harness.output().shapes)? {
-                println!(
-                    "  local image frame ready in {:.3}s: {}x{}",
-                    started.elapsed().as_secs_f64(),
-                    size[0],
-                    size[1]
-                );
-                return Ok(());
-            }
+        if let Some(size) = active_image_size(harness, path)? {
+            println!(
+                "  local image frame ready in {:.3}s: {}x{}",
+                started.elapsed().as_secs_f64(),
+                size[0],
+                size[1]
+            );
+            return Ok(());
         }
         if Instant::now() >= deadline {
             bail!("local image did not appear within {timeout_seconds:.2}s");
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
+}
+
+fn active_image_size(
+    harness: &mut Harness<'_, KatanaApp>,
+    path: &Path,
+) -> Result<Option<[usize; 2]>> {
+    if harness
+        .state_mut()
+        .app_state_for_test()
+        .active_path()
+        .as_deref()
+        != Some(path)
+    {
+        return Ok(None);
+    }
+    local_image_frame_size(&harness.ctx, &harness.output().shapes)
 }

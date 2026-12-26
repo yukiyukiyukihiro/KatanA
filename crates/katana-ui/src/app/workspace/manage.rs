@@ -16,33 +16,6 @@ pub(super) fn compute_workspace_hash(path_str: &str) -> String {
     format!("{:x}", hash)
 }
 
-pub(super) fn remove_workspace(app: &mut KatanaApp, path: &str) {
-    let global_state = app.state.global_workspace.state_mut();
-    global_state.persisted.retain(|p| p != path);
-    global_state.histories.retain(|p| p != path);
-    global_state.open_workspace_tabs.retain(|p| p != path);
-    if global_state.active_workspace.as_deref() == Some(path) {
-        global_state.active_workspace = global_state.open_workspace_tabs.first().cloned();
-    }
-    let _ = app.state.global_workspace.save();
-
-    let settings = app.state.config.settings.settings_mut();
-
-    /* WHY: Check if the current workspace was removed */
-    if let Some(ref current) = settings.workspace.last_workspace
-        && current == path
-    {
-        /* WHY: Unset the last workspace since it was removed */
-        settings.workspace.last_workspace = None;
-        /* WHY: Also reset tree structures since we have no open workspace */
-        app.state.workspace.set_data(None);
-    }
-
-    if let Err(e) = app.state.config.settings.save() {
-        tracing::error!("Failed to save settings: {}", e);
-    }
-}
-
 pub(super) fn handle_remove_explorer(app: &mut KatanaApp, path: String) {
     let no_persisted_left = deregister_workspace_from_global_state(app, &path);
     clear_last_workspace_setting(app, &path);

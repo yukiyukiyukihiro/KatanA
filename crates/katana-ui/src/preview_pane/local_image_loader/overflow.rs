@@ -4,12 +4,11 @@ impl LocalImageLoader {
     pub(super) fn invalidate_overflowed_paths(&self) {
         let paths = self
             .inner
-            .watched_paths
-            .lock()
+            .access(&self.inner.watched_paths)
             .map(|paths| paths.iter().cloned().collect::<Vec<_>>())
             .unwrap_or_default();
         let mut paths = paths;
-        let Ok(mut pending) = self.inner.watch_pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.watch_pending) else {
             return;
         };
         paths.extend(pending.drain());
@@ -22,8 +21,7 @@ impl LocalImageLoader {
     pub(super) fn apply_deferred_watch_results(&self) -> bool {
         let results = self
             .inner
-            .deferred_watch_results
-            .lock()
+            .access(&self.inner.deferred_watch_results)
             .map(|mut errors| std::mem::take(&mut *errors))
             .unwrap_or_default();
         let mut changed = false;

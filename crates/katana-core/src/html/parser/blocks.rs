@@ -123,11 +123,10 @@ impl<'a> HtmlParser<'a> {
             return None;
         }
 
-        let level: u8 = caps
-            .get(1)
-            .map(|m: Match| m.as_str())
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(1);
+        let level = match caps.get(1)?.as_str().as_bytes() {
+            [digit @ b'1'..=b'6'] => *digit - b'0',
+            _ => return None,
+        };
         let attrs = caps.get(2).map(|m: Match| m.as_str()).unwrap_or("");
         const CAP_HEADING_INNER: usize = 3;
         let inner = caps

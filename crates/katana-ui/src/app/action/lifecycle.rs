@@ -14,8 +14,6 @@ pub(crate) trait ActionOps {
     fn process_action(&mut self, ctx: &egui::Context, action: AppAction);
     fn handle_show_release_notes(&mut self);
     fn poll_changelog(&mut self, _ctx: &egui::Context);
-    fn trigger_action(&mut self, action: AppAction);
-    fn app_state_mut(&mut self) -> &mut AppState;
 }
 
 impl ActionOps for KatanaApp {
@@ -120,7 +118,13 @@ impl ActionOps for KatanaApp {
 
     fn poll_changelog(&mut self, _ctx: &egui::Context) {
         let Some(rx) = &self.changelog_rx else { return };
-        let Ok(event) = rx.try_recv() else { return };
+        let event = match rx.try_recv() {
+            Ok(event) => event,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(error @ std::sync::mpsc::TryRecvError::Disconnected) => {
+                crate::changelog::ChangelogEvent::Error(error.to_string())
+            }
+        };
         self.changelog_rx = None;
         match event {
             crate::changelog::ChangelogEvent::Success(sections) => {
@@ -128,14 +132,6 @@ impl ActionOps for KatanaApp {
             }
             crate::changelog::ChangelogEvent::Error(err) => self.apply_changelog_error(err),
         }
-    }
-
-    fn trigger_action(&mut self, action: AppAction) {
-        self.pending_action = action;
-    }
-
-    fn app_state_mut(&mut self) -> &mut AppState {
-        &mut self.state
     }
 }
 

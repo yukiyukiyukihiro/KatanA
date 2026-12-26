@@ -76,10 +76,8 @@ impl ReleaseCiIntegrityOps {
     }
 
     fn has_valid_bump_commit(content: &str) -> bool {
-        let Ok(command) = regex::Regex::new(r"\bgit(?:[ \t]+[^ \t;&|()]+){0,8}[ \t]+commit\b")
-        else {
-            return false;
-        };
+        let command = regex::Regex::new(r"\bgit(?:[ \t]+[^ \t;&|()]+){0,8}[ \t]+commit\b")
+            .expect("git commit pattern");
         let mut found = 0;
         let joined = content.replace("\\\n", " ");
         for line in joined

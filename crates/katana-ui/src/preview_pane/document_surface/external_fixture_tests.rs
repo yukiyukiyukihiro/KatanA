@@ -7,7 +7,7 @@ use katana_document_viewer::{
 pub(super) fn document_paths(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut paths = std::fs::read_dir(directory)
         .expect("external fixture directory")
-        .filter_map(Result::ok)
+        .map(|entry| entry.expect("read external document fixture"))
         .map(|entry| entry.path())
         .filter(|path| BinaryDocumentFormat::from_path(path).is_some())
         .collect::<Vec<_>>();

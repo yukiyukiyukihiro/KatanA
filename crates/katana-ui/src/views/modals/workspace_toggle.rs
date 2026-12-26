@@ -9,7 +9,6 @@ const MIN_AVAILABLE_WIDTH: f32 = 10.0;
 pub(crate) struct WorkspaceToggleModal<'a> {
     pub title: &'a str,
     pub paths: &'a [String],
-    pub current_root: Option<String>,
     pub action: &'a mut AppAction,
     pub is_open: &'a mut bool,
     pub is_history: bool,
@@ -20,7 +19,6 @@ impl<'a> WorkspaceToggleModal<'a> {
     pub fn new(
         title: &'a str,
         paths: &'a [String],
-        current_root: Option<String>,
         action: &'a mut AppAction,
         is_open: &'a mut bool,
         is_history: bool,
@@ -29,7 +27,6 @@ impl<'a> WorkspaceToggleModal<'a> {
         Self {
             title,
             paths,
-            current_root,
             action,
             is_open,
             is_history,

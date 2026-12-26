@@ -1,6 +1,5 @@
 use crate::Violation;
-use crate::utils::LinterFileOps;
-use std::fs;
+use crate::utils::{LinterFileOps, LinterSourceOps};
 use std::path::Path;
 
 fn check_line_for_invalid_colors(
@@ -79,26 +78,34 @@ impl SvgOps {
             if should_skip_tint_check(&path) {
                 continue;
             }
-            let Ok(content) = fs::read_to_string(&path) else {
-                continue;
+            let content = match LinterSourceOps::read(&path) {
+                Ok(content) => content,
+                Err(error) => {
+                    violations.push(error);
+                    continue;
+                }
             };
-            /* WHY: For TintedMonochrome packs, all icons must use `#FFFFFF` or `currentColor`
-             * to support egui's dynamic tinting without destroying icon shapes. */
-            if !content.contains("fill=\"") && !content.contains("stroke=\"") {
-                violations.push(Violation {
-                    file: path.clone(),
+            Self::check_tint(&path, &content, &mut violations);
+        }
+        violations
+    }
+
+    fn check_tint(path: &Path, content: &str, violations: &mut Vec<Violation>) {
+        /* WHY: For TintedMonochrome packs, all icons must use `#FFFFFF` or `currentColor`
+         * to support egui's dynamic tinting without destroying icon shapes. */
+        if !content.contains("fill=\"") && !content.contains("stroke=\"") {
+            violations.push(Violation {
+                    file: path.to_owned(),
                     line: 1,
                     column: 0,
                     message: "Blackout Bug Detected: SVG has neither `fill` nor `stroke`. It will render as black and fail dynamic tinting. Add `fill=\"#FFFFFF\"` or `stroke=\"#FFFFFF\"`.".to_string(),
                 });
-            }
-            for (i, line) in content.lines().enumerate() {
-                if let Some(v) = check_line_for_invalid_colors(&path, i + 1, line) {
-                    violations.push(v);
-                }
+        }
+        for (i, line) in content.lines().enumerate() {
+            if let Some(v) = check_line_for_invalid_colors(path, i + 1, line) {
+                violations.push(v);
             }
         }
-        violations
     }
 
     pub fn lint_duplicate_svgs(workspace_root: &Path) -> Vec<Violation> {
@@ -107,14 +114,17 @@ impl SvgOps {
         if !icons_dir.exists() {
             return Vec::new();
         }
-        let duplicate_groups = collect_duplicate_svgs(&icons_dir);
+        let duplicate_groups = match collect_duplicate_svgs(&icons_dir) {
+            Ok(groups) => groups,
+            Err(error) => return vec![error],
+        };
         report_duplicate_svgs(duplicate_groups, IconsSyncOps::get_duplicate_whitelist())
     }
 }
 
 fn collect_duplicate_svgs(
     icons_dir: &Path,
-) -> std::collections::HashMap<(String, String), Vec<std::path::PathBuf>> {
+) -> Result<std::collections::HashMap<(String, String), Vec<std::path::PathBuf>>, Violation> {
     let mut content_map = std::collections::HashMap::new();
     for path in LinterFileOps::collect_files_by_extension(icons_dir, "svg") {
         let pack_dir = path
@@ -124,9 +134,7 @@ fn collect_duplicate_svgs(
             .and_then(|component| component.to_str())
             .unwrap_or("katana")
             .to_string();
-        let Ok(content) = fs::read_to_string(&path) else {
-            continue;
-        };
+        let content = LinterSourceOps::read(&path)?;
         /* WHY: Ignore the <svg> wrapper so attributes such as dimensions do not create false differences. */
         let inner_content =
             extract_inner_svg(&content).unwrap_or_else(|| content.trim().to_string());
@@ -135,7 +143,7 @@ fn collect_duplicate_svgs(
             .or_insert_with(Vec::new)
             .push(path);
     }
-    content_map
+    Ok(content_map)
 }
 
 fn report_duplicate_svgs(

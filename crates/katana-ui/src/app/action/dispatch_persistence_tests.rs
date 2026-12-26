@@ -59,12 +59,11 @@ fn run_failed_case(mode: &str) -> Option<String> {
         .current_dir(isolated.path())
         .env("PATH", isolated.path());
     let output = command.output().unwrap();
-    if output.status.success()
-        && std::fs::read_to_string(isolated.path().join("result"))
-            .ok()
-            .as_deref()
-            == Some("continued")
-    {
+    let marker = std::fs::read_to_string(isolated.path().join("result"));
+    if let Err(error) = &marker {
+        return Some(format!("{mode}: missing continuation marker: {error}"));
+    }
+    if output.status.success() && matches!(marker.as_deref(), Ok("continued")) {
         None
     } else {
         Some(format!(
@@ -148,12 +147,7 @@ fn run_success_child(mode: std::ffi::OsString) {
 
 fn wait_for_helper(marker: &std::path::Path) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(HELPER_TIMEOUT_SECS);
-    while std::fs::read_to_string(marker).ok().as_deref() != Some("parent exited")
-        && std::time::Instant::now() < deadline
-    {
-        std::thread::yield_now();
-    }
-    assert_eq!(std::fs::read_to_string(marker).unwrap(), "parent exited");
+    crate::app::helper_marker::HelperMarker::wait(marker, "parent exited", deadline);
 }
 
 #[cfg(unix)]

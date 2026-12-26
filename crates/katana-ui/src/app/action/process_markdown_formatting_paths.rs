@@ -67,15 +67,17 @@ impl MarkdownFormattingPathFailureOps {
 }
 
 fn is_inside_ignored_directory(root: &Path, path: &Path, ignored_directories: &[String]) -> bool {
-    let Ok(relative_path) = path.strip_prefix(root) else {
+    if !path.starts_with(root) {
         return false;
-    };
-    relative_path.components().any(|component| {
-        let std::path::Component::Normal(name) = component else {
-            return false;
-        };
-        ignored_directories
-            .iter()
-            .any(|ignored| name == std::ffi::OsStr::new(ignored.as_str()))
-    })
+    }
+    path.components()
+        .skip(root.components().count())
+        .any(|component| {
+            let std::path::Component::Normal(name) = component else {
+                return false;
+            };
+            ignored_directories
+                .iter()
+                .any(|ignored| name == std::ffi::OsStr::new(ignored.as_str()))
+        })
 }

@@ -138,11 +138,22 @@ impl BytesLoader for PersistentHttpLoader {
     fn forget_all(&self) {
         self.cache.lock().clear();
 
-        let Ok(entries) = std::fs::read_dir(&self.cache_dir) else {
-            return;
+        let entries = match std::fs::read_dir(&self.cache_dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => {
+                tracing::warn!(%error,"Cannot enumerate HTTP cache");
+                return;
+            }
         };
-        for entry in entries.flatten() {
-            let path = entry.path();
+        for item in entries {
+            let path = match item {
+                Ok(entry) => entry.path(),
+                Err(error) => {
+                    tracing::warn!(%error,"Cannot inspect HTTP cache entry");
+                    continue;
+                }
+            };
             if path.is_dir() {
                 if let Err(err) = std::fs::remove_dir_all(&path) {
                     tracing::warn!("Failed to clear cache subdir {}: {err}", path.display());

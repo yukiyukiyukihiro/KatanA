@@ -58,7 +58,7 @@ fn document_count(harness: &mut Harness<'_, KatanaApp>) -> usize {
 
 pub(super) fn close_active_document_and_wait_for_idle(
     harness: &mut Harness<'_, KatanaApp>,
-    mut recording: Option<&mut ActiveRecording>,
+    recording: Option<&mut ActiveRecording>,
     timeout_seconds: f64,
     operation: &str,
 ) -> Result<()> {
@@ -72,6 +72,16 @@ pub(super) fn close_active_document_and_wait_for_idle(
         .state_mut()
         .trigger_action(AppAction::ForceCloseDocument(active_index));
     let deadline = async_assert_deadline(timeout_seconds)?;
+    wait_for_document_resources(harness, recording, deadline, timeout_seconds, operation)
+}
+
+fn wait_for_document_resources(
+    harness: &mut Harness<'_, KatanaApp>,
+    mut recording: Option<&mut ActiveRecording>,
+    deadline: Instant,
+    timeout_seconds: f64,
+    operation: &str,
+) -> Result<()> {
     loop {
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
@@ -98,6 +108,6 @@ pub(super) fn close_active_document_and_wait_for_idle(
                 "{operation} did not release resources within {timeout_seconds:.2}s: open_documents={open_documents}, resources={resources:?}, office_workers={office_workers}, document_workers={document_workers}, kdv_resources={kdv_resources:?}"
             );
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }

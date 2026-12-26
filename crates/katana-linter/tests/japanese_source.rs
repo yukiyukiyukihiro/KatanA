@@ -28,26 +28,27 @@ pub(crate) fn scan(path: &Path, source: &str) -> Vec<String> {
     violations
 }
 
+fn after_doc_attribute(tokens: &[TokenTree], index: usize) -> Option<usize> {
+    if !matches!(tokens.get(index), Some(TokenTree::Punct(punct)) if punct.as_char() == '#') {
+        return None;
+    }
+    let inner =
+        matches!(tokens.get(index + 1), Some(TokenTree::Punct(punct)) if punct.as_char() == '!');
+    let group_index = index + 1 + usize::from(inner);
+    let TokenTree::Group(group) = tokens.get(group_index)? else {
+        return None;
+    };
+    (group.delimiter() == proc_macro2::Delimiter::Bracket && is_doc_attribute(group))
+        .then_some(group_index + 1)
+}
+
 fn scan_tokens(path: &Path, tokens: TokenStream, violations: &mut Vec<String>) {
     let tokens: Vec<_> = tokens.into_iter().collect();
     let mut index = 0;
     while index < tokens.len() {
-        if let TokenTree::Punct(punct) = &tokens[index]
-            && punct.as_char() == '#'
-        {
-            let group_index = if matches!(tokens.get(index + 1), Some(TokenTree::Punct(punct)) if punct.as_char() == '!')
-            {
-                index + 2
-            } else {
-                index + 1
-            };
-            if let Some(TokenTree::Group(group)) = tokens.get(group_index)
-                && group.delimiter() == proc_macro2::Delimiter::Bracket
-                && is_doc_attribute(group)
-            {
-                index = group_index + 1;
-                continue;
-            }
+        if let Some(after_doc) = after_doc_attribute(&tokens, index) {
+            index = after_doc;
+            continue;
         }
 
         match &tokens[index] {
@@ -65,17 +66,10 @@ fn scan_tokens(path: &Path, tokens: TokenStream, violations: &mut Vec<String>) {
 }
 
 fn is_doc_attribute(group: &Group) -> bool {
-    let Ok(syn::Meta::NameValue(meta)) = syn::parse2(group.stream()) else {
-        return false;
-    };
-    meta.path.is_ident("doc")
-        && matches!(
-            meta.value,
-            syn::Expr::Lit(syn::ExprLit {
-                lit: syn::Lit::Str(_),
-                ..
-            })
-        )
+    matches!(syn::parse2(group.stream()),
+        Ok(syn::Meta::NameValue(syn::MetaNameValue{
+            path,value:syn::Expr::Lit(syn::ExprLit{lit:syn::Lit::Str(_),..}),..
+        })) if path.is_ident("doc"))
 }
 
 fn check_text(path: &Path, text: String, span: proc_macro2::Span, violations: &mut Vec<String>) {

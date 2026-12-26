@@ -32,7 +32,14 @@ impl ShellUiOps {
     }
 
     pub(crate) fn open_folder_dialog() -> Option<std::path::PathBuf> {
-        std::panic::catch_unwind(|| rfd::FileDialog::new().pick_folder()).unwrap_or(None)
+        match Self::open_folder_dialog_result() {
+            NativeDialogResult::Picked(path) => Some(path),
+            NativeDialogResult::Cancelled => None,
+            NativeDialogResult::Unavailable => {
+                tracing::warn!("Native folder picker unavailable");
+                None
+            }
+        }
     }
 
     pub(crate) fn open_folder_dialog_result() -> NativeDialogResult<std::path::PathBuf> {

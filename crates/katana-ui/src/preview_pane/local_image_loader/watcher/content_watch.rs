@@ -96,8 +96,12 @@ impl ContentWatch {
     }
 
     pub(super) fn retry(&mut self, requested: &Path) {
-        let Ok(paths) = Registration::paths(requested) else {
-            return;
+        let paths = match Registration::paths(requested) {
+            Ok(paths) => paths,
+            Err(error) => {
+                tracing::warn!(%error,"Cannot register image paths for retry");
+                return;
+            }
         };
         for path in paths {
             self.failed.remove(&path);

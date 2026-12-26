@@ -106,19 +106,16 @@ impl WorkerOutput {
         let font_requests =
             super::super::font_requests::DocumentFontRequestsOps::project(&frame.surface);
         super::super::worker_border_projection::log_frame(generation, &frame);
-        if self
-            .events
-            .send(DocumentWorkerEvent::Frame {
-                generation,
-                frame: Box::new(frame),
-                border_cache,
-                font_requests,
-                session_event,
-                spreadsheet_metadata,
-                filter_event,
-            })
-            .is_err()
-        {
+        if let Err(error) = self.events.send(DocumentWorkerEvent::Frame {
+            generation,
+            frame: Box::new(frame),
+            border_cache,
+            font_requests,
+            session_event,
+            spreadsheet_metadata,
+            filter_event,
+        }) {
+            tracing::debug!(%error,generation,"Document frame receiver closed");
             return false;
         }
         self.repaint

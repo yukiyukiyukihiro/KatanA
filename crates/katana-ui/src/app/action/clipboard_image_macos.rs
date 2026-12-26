@@ -2,30 +2,18 @@ use super::clipboard_image::{ClipboardImageOps, ClipboardImagePayload};
 use std::path::Path;
 
 impl ClipboardImageOps {
-    pub(super) fn macos_pasteboard_has_image() -> bool {
-        let Ok(output) = katana_core::system::ProcessService::create_command("osascript")
-            .arg("-e")
-            .arg("clipboard info")
-            .output()
-        else {
-            return false;
-        };
-        if !output.status.success() {
-            return false;
-        }
-        let info = String::from_utf8_lossy(&output.stdout);
-        Self::macos_clipboard_info_references_supported_image(&info)
-    }
+    const PASTEBOARD_FORMATS: &'static [(&'static str, &'static str)] = &[
+        ("«class PNGf»", "png"),
+        ("JPEG picture", "jpg"),
+        ("TIFF picture", "tiff"),
+        ("«class TIFF»", "tiff"),
+    ];
 
+    #[cfg(test)]
     pub(super) fn macos_clipboard_info_references_supported_image(info: &str) -> bool {
-        [
-            "«class PNGf»",
-            "JPEG picture",
-            "TIFF picture",
-            "«class TIFF»",
-        ]
-        .iter()
-        .any(|image_type| info.contains(image_type))
+        Self::PASTEBOARD_FORMATS
+            .iter()
+            .any(|(image_type, _)| info.contains(image_type))
     }
 
     pub(super) fn read_macos_pasteboard_image() -> Result<ClipboardImagePayload, String> {
@@ -36,12 +24,7 @@ impl ClipboardImageOps {
             Err(err) => errors.push(err),
         }
 
-        for (apple_type, extension) in [
-            ("«class PNGf»", "png"),
-            ("JPEG picture", "jpg"),
-            ("TIFF picture", "tiff"),
-            ("«class TIFF»", "tiff"),
-        ] {
+        for &(apple_type, extension) in Self::PASTEBOARD_FORMATS {
             let payload = Self::read_macos_pasteboard_type(apple_type)
                 .and_then(|bytes| Self::normalize_macos_pasteboard_bytes(bytes, extension));
             if payload.is_ok() {

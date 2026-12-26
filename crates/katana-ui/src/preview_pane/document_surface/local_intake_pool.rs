@@ -177,8 +177,12 @@ impl SharedPool {
     }
 
     pub(super) fn release(&self, request: &IntakeRequest) {
-        let Ok(mut state) = self.lock() else {
-            return;
+        let mut state = match self.lock() {
+            Ok(state) => state,
+            Err(cause) => {
+                tracing::error!(%cause,"Document intake failed while releasing request");
+                return;
+            }
         };
         state
             .active

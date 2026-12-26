@@ -85,7 +85,7 @@ pub(super) fn rearm(cache: &mut Cache, key: &RequestKey) {
 
 impl LocalImageLoader {
     pub(super) fn rearm_decode_failure(&self, key: &RequestKey) {
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         rearm(&mut cache, key);
@@ -94,17 +94,13 @@ impl LocalImageLoader {
     pub(super) fn request_decode_repaint(&self, key: &RequestKey) {
         let deadline = self
             .inner
-            .cache
-            .lock()
-            .ok()
+            .access(&self.inner.cache)
             .and_then(|cache| current_failure(&cache, key).map(|failure| failure.deadline));
         let Some(deadline) = deadline else { return };
         let delay = deadline.saturating_duration_since(Instant::now());
         if let Some(context) = self
             .inner
-            .repaint_context
-            .lock()
-            .ok()
+            .access(&self.inner.repaint_context)
             .and_then(|context| context.clone())
         {
             context.request_repaint_after(delay.min(Duration::from_secs(2)));

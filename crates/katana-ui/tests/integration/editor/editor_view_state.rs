@@ -76,10 +76,7 @@ fn test_integration_editor_line_numbers_visibility() {
         .set_active_view_mode(ViewMode::CodeOnly);
     harness.run_steps(5);
 
-    let count_1 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        harness.query_all_by_label("1").count()
-    }))
-    .unwrap_or(0);
+    let count_1 = harness.query_all_by_label("1").count();
     assert!(count_1 > 0, "Line number 1 should be visible");
 }
 

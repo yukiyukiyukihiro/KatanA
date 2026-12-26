@@ -1,0 +1,49 @@
+{
+  "schema_version": "1",
+  "name": "runtime-resource-cycle",
+  "steps": [
+    {
+      "type": "record_runtime_snapshot",
+      "name": "idle"
+    },
+    {
+      "type": "action",
+      "action": {
+        "close_active_document": {
+          "wait_seconds": 0.5
+        }
+      }
+    },
+    {
+      "type": "action",
+      "action": {
+        "run_mixed_document_cycles": {
+          "html_file_name": "representative.html",
+          "document_file_name": "representative.xlsx",
+          "cycles": 10,
+          "html_timeout_seconds": 10.0,
+          "document_timeout_seconds": 15.0,
+          "close_timeout_seconds": 5.0,
+          "expected_document_format": "xlsx",
+          "expected_document_item_count": 2,
+          "expected_document_node_kind": "Grid"
+        }
+      }
+    },
+    {
+      "type": "assert_runtime_snapshot",
+      "baseline": "idle",
+      "max_rss_delta_kib": 65536,
+      "min_ui_frame_delta": 10,
+      "min_html_frames_observed": 10,
+      "min_document_frames_observed": 10,
+      "max_previews": 0,
+      "max_html_surfaces": 0,
+      "max_document_surfaces": 0,
+      "max_office_workers": 0,
+      "max_frames": 0,
+      "max_textures": 0,
+      "max_cache_entries": 0
+    }
+  ]
+}

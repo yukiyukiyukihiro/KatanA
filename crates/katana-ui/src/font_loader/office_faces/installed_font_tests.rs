@@ -133,8 +133,16 @@ fn italic_candidates() -> Vec<PathBuf> {
     paths
 }
 
+fn candidate_bytes(path: &Path) -> Option<Vec<u8>> {
+    match fs::read(path) {
+        Ok(data) => Some(data),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => panic!("cannot read installed font {}: {error}", path.display()),
+    }
+}
+
 fn matching_italic_face(path: PathBuf) -> Option<(String, PathBuf)> {
-    let bytes = fs::read(&path).ok()?;
+    let bytes = candidate_bytes(&path)?;
     let font = skrifa::FontRef::new(&bytes).ok()?;
     let metadata = face_metadata(&font)?;
     let glyph_id = font.charmap().map('A')?;
@@ -143,7 +151,7 @@ fn matching_italic_face(path: PathBuf) -> Option<(String, PathBuf)> {
 }
 
 fn face_metadata_at(path: &Path) -> Option<FaceMetadata> {
-    let bytes = fs::read(path).ok()?;
+    let bytes = candidate_bytes(path)?;
     let font = skrifa::FontRef::new(&bytes).ok()?;
     face_metadata(&font)
 }

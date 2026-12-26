@@ -1,7 +1,6 @@
 use crate::Violation;
-use crate::utils::LinterFileOps;
+use crate::utils::{LinterFileOps, LinterSourceOps};
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::Path;
 
 pub struct IconsSyncOps;
@@ -13,15 +12,17 @@ impl IconsSyncOps {
         if !types_rs_path.exists() || !icons_dir.exists() {
             return Vec::new();
         }
-        let Ok(content) = fs::read_to_string(&types_rs_path) else {
-            return Vec::new();
+        let content = match LinterSourceOps::read(&types_rs_path) {
+            Ok(content) => content,
+            Err(error) => return vec![error],
         };
         let mut registered_icons = HashSet::new();
         for line in content.lines() {
             Self::extract_registered_icon(line, &mut registered_icons);
         }
-        let Some(theme_packs) = Self::theme_packs(&icons_dir) else {
-            return Vec::new();
+        let theme_packs = match Self::theme_packs(&icons_dir) {
+            Ok(theme_packs) => theme_packs,
+            Err(error) => return vec![error],
         };
         let mut violations = Vec::new();
         let (per_theme_icons, file_contents) =
@@ -36,18 +37,33 @@ impl IconsSyncOps {
         Self::report_duplicate_svgs(file_contents, &mut violations);
         violations
     }
-    fn theme_packs(icons_dir: &Path) -> Option<Vec<String>> {
-        let entries = fs::read_dir(icons_dir).ok()?;
+    fn theme_packs(icons_dir: &Path) -> Result<Vec<String>, Violation> {
+        let entries = LinterSourceOps::read_dir(icons_dir)?;
         let mut theme_packs = Vec::new();
-        for entry in entries.flatten() {
-            if entry.file_type().unwrap().is_dir() {
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    return Err(LinterSourceOps::missing(
+                        icons_dir.to_path_buf(),
+                        error.to_string(),
+                    ));
+                }
+            };
+            if entry
+                .file_type()
+                .map_err(|error| {
+                    LinterSourceOps::missing(icons_dir.to_path_buf(), error.to_string())
+                })?
+                .is_dir()
+            {
                 let name = entry.file_name().to_string_lossy().to_string();
                 if name != "system" {
                     theme_packs.push(name);
                 }
             }
         }
-        Some(theme_packs)
+        Ok(theme_packs)
     }
     fn scan_themes(
         icons_dir: &Path,

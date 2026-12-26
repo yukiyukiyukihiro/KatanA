@@ -10,17 +10,25 @@ use serde_json::{Value, json};
 mod capture_text_shape;
 
 /// Capture every text shape in a frame's paint output.
-pub fn capture(output: &FullOutput) -> Value {
-    let mut texts = Vec::new();
-    for clipped in &output.shapes {
-        capture_text_shape::visit(&clipped.shape, clipped.clip_rect, &mut texts);
+pub struct PaintMetrics;
+
+impl PaintMetrics {
+    pub fn capture(output: &FullOutput) -> Value {
+        let mut texts = Vec::new();
+        for clipped in &output.shapes {
+            capture_text_shape::TextShapeCapture::visit(
+                &clipped.shape,
+                clipped.clip_rect,
+                &mut texts,
+            );
+        }
+        json!({
+            "coordinate_space": "logical_screen_points",
+            "glyph_band_kind": "unclipped_glyph_mesh_quad_bounds_not_raster_ink",
+            "pixels_per_point": capture_text_shape::TextShapeCapture::finite(output.pixels_per_point),
+            "text_shapes": texts,
+        })
     }
-    json!({
-        "coordinate_space": "logical_screen_points",
-        "glyph_band_kind": "unclipped_glyph_mesh_quad_bounds_not_raster_ink",
-        "pixels_per_point": capture_text_shape::finite(output.pixels_per_point),
-        "text_shapes": texts,
-    })
 }
 
 #[path = "capture_tests.rs"]

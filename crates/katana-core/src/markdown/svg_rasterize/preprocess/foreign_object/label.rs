@@ -145,7 +145,13 @@ fn parse_leading_number(value: &str) -> Option<f32> {
             (!matches!(character, '0'..='9' | '.' | '-' | '+')).then_some(index)
         })
         .unwrap_or(value.len());
-    value[..number_end].trim().parse::<f32>().ok()
+    match value[..number_end].trim().parse::<f32>() {
+        Ok(number) => Some(number),
+        Err(error) => {
+            tracing::debug!(%error,"Invalid SVG length");
+            None
+        }
+    }
 }
 
 fn format_svg_number(value: f32) -> String {

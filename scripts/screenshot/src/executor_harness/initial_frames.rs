@@ -9,15 +9,26 @@ impl Execution<'_> {
             .recording
             .as_ref()
             .map(|r| r.fps as f64)
-            .unwrap_or(60.0);
-        let frames = ((s.wait_seconds * fps) as usize).max(30);
+            .unwrap_or(DEFAULT_CAPTURE_FPS as f64);
+        let frames = ((s.wait_seconds * fps) as usize).max(MINIMUM_WAIT_FRAMES);
+        self.step_frames(frames)?;
+        self.wait_for_workspace_loading()?;
+        self.select_first_file_if_needed()?;
+
+        Ok(())
+    }
+
+    fn step_frames(&mut self, frames: usize) -> Result<()> {
         for _ in 0..frames {
             self.harness.step();
             maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
         }
-        for _ in 0..200 {
-            self.harness.step();
-            maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
+        Ok(())
+    }
+
+    fn wait_for_workspace_loading(&mut self) -> Result<()> {
+        for _ in 0..DOCUMENT_READY_POLL_LIMIT {
+            self.step_frames(1)?;
             if !self
                 .harness
                 .state_mut()
@@ -28,7 +39,11 @@ impl Execution<'_> {
                 break;
             }
         }
-        // Auto-select the first file so editor is populated
+        Ok(())
+    }
+
+    fn select_first_file_if_needed(&mut self) -> Result<()> {
+        /* WHY: 文書未指定のfixtureでもエディタを検証可能な状態にする。 */
         let first = self
             .auto_select_first_file
             .then(|| {
@@ -45,23 +60,22 @@ impl Execution<'_> {
             self.harness
                 .state_mut()
                 .trigger_action(AppAction::SelectDocument(path));
-            let fps = self.recording.as_ref().map(|r| r.fps).unwrap_or(60);
-            for _ in 0..fps {
-                self.harness.step();
-                maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
-            }
+            let fps = self
+                .recording
+                .as_ref()
+                .map(|r| r.fps)
+                .unwrap_or(DEFAULT_CAPTURE_FPS);
+            self.step_frames(fps as usize)?;
         }
-
         Ok(())
     }
     pub(super) fn wait(&mut self, s: &crate::request::WaitStep) -> Result<()> {
-        // Step egui frames AND sleep real time so async work (network
-        // fetches, subprocess launches) actually completes.
+        /* WHY: 非同期処理の完了を実時間とeguiフレームの両方で待つ。 */
         let fps = self
             .recording
             .as_ref()
             .map(|r| r.fps as f64)
-            .unwrap_or(60.0);
+            .unwrap_or(DEFAULT_CAPTURE_FPS as f64);
         let frames = ((s.seconds * fps) as usize).max(1);
         for _ in 0..frames {
             self.harness.step();

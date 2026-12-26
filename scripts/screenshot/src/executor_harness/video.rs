@@ -16,15 +16,23 @@ pub(super) fn maybe_capture_recording_frame(
 
 pub(super) fn encode_video(recorder: &ActiveRecording, output_path: &Path) -> Result<()> {
     let input_pattern = recorder.frame_dir.path().join("frame_%06d.png");
-    let mut cmd = ProcessService::create_command("ffmpeg");
-    cmd.arg("-y")
-        .arg("-framerate")
-        .arg(recorder.fps.to_string())
-        .arg("-i")
-        .arg(&input_pattern)
-        .arg("-an");
+    let mut cmd = base_ffmpeg_command(recorder, &input_pattern);
+    add_video_codec(&mut cmd, recorder.format);
+    finish_ffmpeg_command(&mut cmd, output_path)
+}
 
-    match recorder.format {
+fn base_ffmpeg_command(recorder: &ActiveRecording, input: &Path) -> std::process::Command {
+    let mut cmd = ProcessService::create_command("ffmpeg");
+    cmd.args(["-y", "-framerate"])
+        .arg(recorder.fps.to_string())
+        .args(["-i"])
+        .arg(input)
+        .arg("-an");
+    cmd
+}
+
+fn add_video_codec(cmd: &mut std::process::Command, format: VideoFormat) {
+    match format {
         VideoFormat::Webm => {
             cmd.arg("-c:v")
                 .arg("libvpx-vp9")
@@ -52,7 +60,9 @@ pub(super) fn encode_video(recorder: &ActiveRecording, output_path: &Path) -> Re
                 .arg("+faststart");
         }
     }
+}
 
+fn finish_ffmpeg_command(cmd: &mut std::process::Command, output_path: &Path) -> Result<()> {
     cmd.arg(output_path)
         .stdout(std::process::Stdio::inherit())
         .stderr(std::process::Stdio::inherit());

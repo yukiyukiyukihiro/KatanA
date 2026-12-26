@@ -42,8 +42,10 @@ fn write_declared_length_response(
     stream.shutdown(Shutdown::Write)
 }
 
+const REQUEST_BUFFER_BYTES: usize = 8192;
+
 fn request_path(stream: &mut TcpStream) -> std::io::Result<String> {
-    let mut request = [0_u8; 8192];
+    let mut request = [0_u8; REQUEST_BUFFER_BYTES];
     let length = stream.read(&mut request)?;
     if length == 0 {
         return Err(std::io::Error::new(

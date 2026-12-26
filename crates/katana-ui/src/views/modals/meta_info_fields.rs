@@ -69,8 +69,12 @@ impl MetaInfoFields {
             return;
         }
 
-        let Ok(fs_meta) = std::fs::metadata(path) else {
-            return;
+        let fs_meta = match std::fs::metadata(path) {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::debug!(%error, "File detail unavailable: fs_meta");
+                return;
+            }
         };
 
         ui.strong(&meta.dates_section);
@@ -109,9 +113,13 @@ impl MetaInfoFields {
         fs_meta: &std::fs::Metadata,
         meta: &crate::i18n::MetaInfoMessages,
     ) {
-        /* WHY: Modification time. Use let-else to skip if not available on platform. */
-        let Ok(modified) = fs_meta.modified() else {
-            return;
+        /* WHY: Modification time. */
+        let modified = match fs_meta.modified() {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::debug!(%error, "File detail unavailable: modified");
+                return;
+            }
         };
         ui.label(&meta.label_updated);
         ui.label(MetaInfoLogic::format_system_time(modified));
@@ -123,9 +131,13 @@ impl MetaInfoFields {
         fs_meta: &std::fs::Metadata,
         meta: &crate::i18n::MetaInfoMessages,
     ) {
-        /* WHY: Creation time. Use let-else to skip if not available on platform. */
-        let Ok(created) = fs_meta.created() else {
-            return;
+        /* WHY: Creation time. */
+        let created = match fs_meta.created() {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::debug!(%error, "File detail unavailable: created");
+                return;
+            }
         };
         ui.label(&meta.label_created);
         ui.label(MetaInfoLogic::format_system_time(created));

@@ -119,12 +119,12 @@ impl StartupHeartbeat {
     }
 
     pub(crate) fn record_completed_frame() {
-        let Ok(path) = std::env::var("KATANA_STARTUP_HEARTBEAT") else {
+        let Some(path) = std::env::var_os("KATANA_STARTUP_HEARTBEAT") else {
             return;
         };
         let frame = HEARTBEAT_FRAME.fetch_add(1, Ordering::Relaxed) + 1;
         if let Err(error) = write_frame(Path::new(&path), frame) {
-            tracing::error!(path, %error, "failed to write startup heartbeat");
+            tracing::error!(?path, %error, "failed to write startup heartbeat");
         }
     }
 

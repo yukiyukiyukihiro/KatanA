@@ -6,7 +6,10 @@ impl UpdateHelpers {
     pub(crate) fn remember_update_check_timestamp(state: &mut KatanaApp) {
         let now = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
             Ok(duration) => duration.as_secs(),
-            Err(_) => return,
+            Err(error) => {
+                tracing::warn!(%error,"Clock precedes the Unix epoch, preserving update timestamp");
+                return;
+            }
         };
         state
             .state

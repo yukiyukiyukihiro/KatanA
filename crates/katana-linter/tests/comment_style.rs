@@ -21,8 +21,12 @@ fn reports_comment_rules_with_original_locations_and_messages() {
 }
 
 #[test]
-fn missing_file_produces_no_violations() {
+fn missing_file_reports_an_input_error() {
     let dir = tempfile::tempdir().unwrap();
     let syntax = syn::parse_file("").unwrap();
-    assert!(CommentStyleOps::lint(&dir.path().join("missing.rs"), &syntax).is_empty());
+    let path = dir.path().join("missing.rs");
+    let violations = CommentStyleOps::lint(&path, &syntax);
+    assert_eq!(violations.len(), 1);
+    assert_eq!(violations[0].file, path);
+    assert!(violations[0].message.contains("read error"));
 }

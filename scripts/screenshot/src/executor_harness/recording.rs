@@ -7,7 +7,7 @@ impl Execution<'_> {
             bail!("record_start called while another recording is active");
         }
         let format = s.format.unwrap_or(VideoFormat::Webm);
-        let fps = s.fps.unwrap_or(24);
+        let fps = s.fps.unwrap_or(DEFAULT_RECORDING_FPS);
         let mut recorder = ActiveRecording::new(s.output_name.clone(), format, fps)?;
         recorder.capture_frame(&mut self.harness)?;
         println!(

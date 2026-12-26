@@ -79,17 +79,21 @@ impl DiagramThemeSnapshot {
     }
 
     pub fn set_current_override(theme: DiagramThemeOverride) {
-        let Ok(mut guard) = theme_override_store().write() else {
-            return;
-        };
-        *guard = Some(theme);
+        Self::replace_override(Some(theme));
     }
 
     pub fn clear_current_override() {
-        let Ok(mut guard) = theme_override_store().write() else {
-            return;
-        };
-        *guard = None;
+        Self::replace_override(None);
+    }
+
+    fn replace_override(theme: Option<DiagramThemeOverride>) {
+        let store = theme_override_store();
+        let mut guard = store.write().unwrap_or_else(|poison| {
+            tracing::error!(%poison,"Replacing damaged diagram theme");
+            poison.into_inner()
+        });
+        *guard = theme;
+        store.clear_poison();
     }
 
     pub fn from_preset(
@@ -132,10 +136,13 @@ impl DiagramThemeSnapshot {
 }
 
 fn current_theme_override() -> Option<DiagramThemeOverride> {
-    theme_override_store()
-        .read()
-        .ok()
-        .and_then(|guard| guard.clone())
+    match theme_override_store().read() {
+        Ok(guard) => guard.clone(),
+        Err(error) => {
+            tracing::error!(%error,"Cannot apply diagram theme override");
+            None
+        }
+    }
 }
 
 fn theme_override_store() -> &'static RwLock<Option<DiagramThemeOverride>> {

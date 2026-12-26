@@ -3,18 +3,18 @@ use std::path::Path;
 
 impl LocalImageLoader {
     pub(super) fn invalidate_path(&self, path: &Path) {
-        let Ok(mut paths) = self.inner.watched_paths.lock() else {
+        let Some(mut paths) = self.inner.access(&self.inner.watched_paths) else {
             return;
         };
         paths.remove(path);
         drop(paths);
-        let Ok(mut revisions) = self.inner.path_revisions.lock() else {
+        let Some(mut revisions) = self.inner.access(&self.inner.path_revisions) else {
             return;
         };
         let revision = revisions.entry(path.to_path_buf()).or_default();
         *revision = revision.wrapping_add(1);
         drop(revisions);
-        let Ok(mut pending) = self.inner.pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.pending) else {
             return;
         };
         pending.retain(|key| key.path != path);
@@ -23,7 +23,7 @@ impl LocalImageLoader {
     }
 
     fn invalidate_cached_path(&self, path: &Path) {
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         cache.ready.retain(|key, _| key.path != path);

@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::path::{Path, PathBuf};
 
 #[cfg(test)]
@@ -30,11 +31,11 @@ const SOURCE_PATHS: &[&str] = &[
 pub(super) struct ForegroundSurfaceContractOps;
 
 impl ForegroundSurfaceContractOps {
-    pub(super) fn load(workspace_root: &Path) -> Option<ForegroundSurfaceSources> {
+    pub(super) fn load(workspace_root: &Path) -> Result<ForegroundSurfaceSources, Violation> {
         SOURCE_PATHS
             .iter()
             .map(|relative_path| Self::read(workspace_root, relative_path))
-            .collect::<Option<Vec<_>>>()
+            .collect::<Result<Vec<_>, _>>()
             .map(ForegroundSurfaceSources)
     }
 
@@ -58,10 +59,10 @@ impl ForegroundSurfaceContractOps {
         violations
     }
 
-    fn read(workspace_root: &Path, relative_path: &str) -> Option<SourceFile> {
+    fn read(workspace_root: &Path, relative_path: &str) -> Result<SourceFile, Violation> {
         let path = workspace_root.join(relative_path);
-        Some(SourceFile {
-            content: std::fs::read_to_string(&path).ok()?,
+        Ok(SourceFile {
+            content: LinterSourceOps::read(&path)?,
             path,
         })
     }

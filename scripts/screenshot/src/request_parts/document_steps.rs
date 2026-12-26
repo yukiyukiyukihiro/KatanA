@@ -73,7 +73,9 @@ impl OpenFileStep {
                 && !self.wait_for_local_image_texture
                 && std::path::Path::new(&self.file_name)
                     .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+                    .is_some_and(|ext| {
+                        ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
+                    })
         })
     }
 }
@@ -109,7 +111,7 @@ pub struct AssertHtmlBrowserOriginStep {
 
 #[derive(Debug, Deserialize)]
 pub struct AssertHtmlBrowserFrameContainsRgbStep {
-    pub rgb: [u8; 3],
+    pub rgb: [u8; RGB_CHANNELS],
     pub min_pixels: u64,
     #[serde(default = "default_async_assert_timeout_seconds")]
     pub timeout_seconds: f64,
@@ -117,7 +119,7 @@ pub struct AssertHtmlBrowserFrameContainsRgbStep {
 
 #[derive(Debug, Deserialize)]
 pub struct AssertHtmlBrowserDisplayCornersRgbStep {
-    pub rgb: [u8; 3],
+    pub rgb: [u8; RGB_CHANNELS],
     #[serde(default)]
     pub tolerance: u8,
 }

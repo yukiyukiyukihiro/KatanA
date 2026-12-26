@@ -13,7 +13,7 @@ pub(in super::super) fn send_event(owner: &Inner, event: WatchEvent) {
         WatchEvent::Failed(path, error, generation) => send_failed(owner, path, error, generation),
         event => send_regular(owner, event, generation),
     }
-    if let Ok(context) = owner.repaint_context.lock()
+    if let Some(context) = owner.access(&owner.repaint_context)
         && let Some(context) = context.as_ref()
     {
         context.request_repaint();
@@ -30,8 +30,7 @@ fn event_generation(event: &WatchEvent) -> u64 {
 }
 
 fn send_registered(owner: &Inner, path: PathBuf, generation: u64) {
-    let Ok(mut results) = owner.deferred_watch_results.lock() else {
-        tracing::error!("local image watcher deferred registration state unavailable");
+    let Some(mut results) = owner.access(&owner.deferred_watch_results) else {
         return;
     };
     if owner.generation.load(Ordering::Acquire) == generation {
@@ -41,8 +40,7 @@ fn send_registered(owner: &Inner, path: PathBuf, generation: u64) {
 }
 
 fn send_failed(owner: &Inner, path: PathBuf, error: String, generation: u64) {
-    let Ok(mut results) = owner.deferred_watch_results.lock() else {
-        tracing::error!("local image watcher deferred registration state unavailable");
+    let Some(mut results) = owner.access(&owner.deferred_watch_results) else {
         return;
     };
     if owner.generation.load(Ordering::Acquire) != generation {

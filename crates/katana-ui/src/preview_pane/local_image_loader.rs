@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, atomic::AtomicU64, mpsc};
 
+mod access;
 mod cache;
 mod constructor;
 mod decode;
@@ -51,6 +52,7 @@ struct Cache {
 }
 
 struct Inner {
+    failed: std::sync::OnceLock<String>,
     result_rx: Mutex<mpsc::Receiver<ResultMessage>>,
     result_tx: mpsc::Sender<ResultMessage>,
     invalidation_rx: Mutex<mpsc::Receiver<WatchEvent>>,
@@ -92,6 +94,17 @@ impl LocalImageLoader {
     }
 
     pub(crate) fn request_with_limit(
+        &self,
+        path: &Path,
+        background: egui::Color32,
+        max_texture_side: usize,
+    ) -> LocalImageStatus {
+        self.inner.checked(LocalImageStatus::Failed, || {
+            self.request_image(path, background, max_texture_side)
+        })
+    }
+
+    fn request_image(
         &self,
         path: &Path,
         background: egui::Color32,

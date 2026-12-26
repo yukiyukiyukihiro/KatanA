@@ -62,8 +62,12 @@ pub(super) fn selected_match(
     index: usize,
     requests: &BTreeMap<RequestKey, FontFaceRequest>,
 ) -> Vec<PendingMatch> {
-    let Ok(index) = u32::try_from(index) else {
-        return Vec::new();
+    let index = match u32::try_from(index) {
+        Ok(index) => index,
+        Err(error) => {
+            tracing::warn!(%error,index,"Font index exceeds the supported range");
+            return Vec::new();
+        }
     };
     let Some(metadata) = face_metadata(face) else {
         return Vec::new();

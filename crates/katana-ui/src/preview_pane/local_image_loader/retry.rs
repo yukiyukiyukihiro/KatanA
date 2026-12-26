@@ -36,12 +36,12 @@ impl WatchFailure {
 
 impl LocalImageLoader {
     pub(super) fn clear_watch_state(&self, path: &std::path::Path) {
-        let Ok(mut pending) = self.inner.watch_pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.watch_pending) else {
             return;
         };
         pending.remove(path);
         drop(pending);
-        let Ok(mut watched) = self.inner.watched_paths.lock() else {
+        let Some(mut watched) = self.inner.access(&self.inner.watched_paths) else {
             return;
         };
         watched.remove(path);
@@ -51,7 +51,7 @@ impl LocalImageLoader {
         if self.generation() != generation {
             return;
         }
-        let Ok(mut errors) = self.inner.watch_errors.lock() else {
+        let Some(mut errors) = self.inner.access(&self.inner.watch_errors) else {
             return;
         };
         let Some(failure) = errors.get_mut(&path) else {
@@ -62,7 +62,7 @@ impl LocalImageLoader {
 
     pub(crate) fn retry_watch(&self, path: &std::path::Path) {
         let now = Instant::now();
-        let Ok(mut errors) = self.inner.watch_errors.lock() else {
+        let Some(mut errors) = self.inner.access(&self.inner.watch_errors) else {
             return;
         };
         let Some(failure) = errors.get_mut(path) else {
@@ -89,9 +89,7 @@ impl LocalImageLoader {
     fn request_retry_repaint(&self, path: &std::path::Path, deadline: Instant) {
         if self
             .inner
-            .watch_errors
-            .lock()
-            .ok()
+            .access(&self.inner.watch_errors)
             .is_none_or(|errors| !errors.contains_key(path))
         {
             return;
@@ -99,9 +97,7 @@ impl LocalImageLoader {
         let delay = deadline.saturating_duration_since(Instant::now());
         let context = self
             .inner
-            .repaint_context
-            .lock()
-            .ok()
+            .access(&self.inner.repaint_context)
             .and_then(|context| context.clone());
         if let Some(context) = context {
             context.request_repaint_after(delay);

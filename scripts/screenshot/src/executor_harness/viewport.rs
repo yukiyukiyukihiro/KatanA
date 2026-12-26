@@ -42,7 +42,7 @@ pub(super) fn assert_active_document(
     harness: &mut Harness<'_, KatanaApp>,
     assertion: &AssertActiveDocumentStep,
 ) -> Result<()> {
-    harness.run_steps(120);
+    harness.run_steps(FRAME_ASSERTION_COUNT);
     let path = {
         let app_state = harness.state_mut().app_state_mut();
         let document = app_state

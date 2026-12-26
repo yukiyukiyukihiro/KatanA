@@ -36,7 +36,7 @@ pub(super) fn wait_for_html_browser_frame_advance_and_idle(
                 "HTML browser did not drain after generation {previous_generation} within {timeout_seconds:.2}s (latest generation: {generation:?}, adapter idle: {idle:?})"
             );
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 
@@ -58,7 +58,7 @@ fn wait_for_html_browser_idle(
                 "HTML browser did not become idle within {timeout_seconds:.2}s (adapter idle: {idle:?})"
             );
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 

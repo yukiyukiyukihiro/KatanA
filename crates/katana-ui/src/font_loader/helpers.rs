@@ -8,6 +8,17 @@ use super::types::SystemFontLoader;
 const REQUIRED_GLYPH_COUNT: usize = 5;
 
 impl SystemFontLoader {
+    fn candidate_bytes(path: &str) -> Option<Vec<u8>> {
+        match fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => {
+                tracing::warn!(%error,path,"Cannot read font candidate");
+                None
+            }
+        }
+    }
+
     pub(super) fn load_first_valid(
         fonts: &mut FontDefinitions,
         candidates: &[&str],
@@ -31,7 +42,9 @@ impl SystemFontLoader {
             if metadata.len() > max_bytes {
                 continue;
             }
-            let Ok(data) = fs::read(path) else { continue };
+            let Some(data) = Self::candidate_bytes(path) else {
+                continue;
+            };
             let name = std::path::Path::new(path)
                 .file_stem()
                 .and_then(|s| s.to_str())
@@ -103,7 +116,7 @@ impl SystemFontLoader {
         if primary_name == Some(name.as_str()) || fonts.font_data.contains_key(&name) {
             return None;
         }
-        let data = fs::read(path).ok()?;
+        let data = Self::candidate_bytes(path)?;
         if !adds_required_coverage(&data, covered, required) {
             return None;
         }
@@ -149,7 +162,9 @@ impl SystemFontLoader {
     }
 
     pub(super) fn inject_custom_font(fonts: &mut FontDefinitions, path: &str, name: &str) {
-        let Ok(data) = fs::read(path) else { return };
+        let Some(data) = Self::candidate_bytes(path) else {
+            return;
+        };
         let mut font_data = FontData::from_owned(data);
         font_data.tweak.y_offset = super::normalize::LINUX_Y_OFFSET;
         fonts

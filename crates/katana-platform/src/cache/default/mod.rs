@@ -44,30 +44,26 @@ impl DefaultCacheService {
         Self::clear_temporary_diagram_images();
     }
 
-    fn clear_directory(path: &std::path::Path) {
-        let Ok(sub_entries) = std::fs::read_dir(path) else {
-            let _ = std::fs::remove_dir_all(path);
-            return;
-        };
-
-        for sub_entry in sub_entries.flatten() {
-            let _ = std::fs::remove_file(sub_entry.path());
+    fn clear_directory(entry: std::io::Result<std::fs::DirEntry>) -> std::io::Result<()> {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            std::fs::remove_dir_all(entry.path())?;
         }
-        let _ = std::fs::remove_dir_all(path);
+        Ok(())
     }
 
     pub fn clear_all_directories_in(base: &std::path::Path) {
-        let Ok(entries) = std::fs::read_dir(base) else {
-            return;
+        let entries = match std::fs::read_dir(base) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => {
+                tracing::warn!(%error,?base,"Cannot enumerate cache directories");
+                return;
+            }
         };
-
-        for entry in entries.flatten() {
-            let Ok(file_type) = entry.file_type() else {
-                continue;
-            };
-
-            if file_type.is_dir() {
-                Self::clear_directory(&entry.path());
+        for entry in entries {
+            if let Err(error) = Self::clear_directory(entry) {
+                tracing::warn!(%error,?base,"Cannot clear cache directory");
             }
         }
     }

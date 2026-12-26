@@ -110,18 +110,26 @@ impl Md013Options {
     }
 
     fn usize_property(rule_config: &RuleConfig, key: &str) -> usize {
-        rule_config
-            .properties
-            .get(key)
-            .and_then(|value| value.parse().ok())
-            .unwrap_or(Self::DEFAULT_LIMIT)
+        Self::property(rule_config, key, Self::DEFAULT_LIMIT)
     }
 
     fn bool_property(rule_config: &RuleConfig, key: &str, default: bool) -> bool {
-        rule_config
-            .properties
-            .get(key)
-            .and_then(|value| value.parse().ok())
-            .unwrap_or(default)
+        Self::property(rule_config, key, default)
+    }
+
+    fn property<T: std::str::FromStr>(config: &RuleConfig, key: &str, default: T) -> T
+    where
+        T::Err: std::fmt::Display,
+    {
+        let Some(raw) = config.properties.get(key) else {
+            return default;
+        };
+        match raw.parse() {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::warn!(%error,key,"Invalid lint setting, using rule default");
+                default
+            }
+        }
     }
 }

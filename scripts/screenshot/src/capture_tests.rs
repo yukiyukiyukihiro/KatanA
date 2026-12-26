@@ -1,7 +1,16 @@
-use super::{
-    PngBounds, assert_png_changed, assert_png_contains_rgb, locate_largest_color_region_in_image,
-};
+use super::{PngBounds, ScreenshotCapture};
 use image::{Rgba, RgbaImage};
+
+const IMAGE_WIDTH: u32 = 10;
+const IMAGE_HEIGHT: u32 = 8;
+const RGB_CHANNELS: usize = 3;
+const COLOR: [u8; RGB_CHANNELS] = [31, 95, 139];
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+const UPPER_LIMIT: u32 = 5;
+const LOWER_START: u32 = 5;
+const LOWER_END: u32 = 8;
+const LOWER_X_START: u32 = 7;
+const LOWER_X_END: u32 = 10;
 
 #[test]
 fn screenshot_change_assertion_counts_changed_pixels() {
@@ -15,8 +24,11 @@ fn screenshot_change_assertion_counts_changed_pixels() {
     changed.put_pixel(1, 1, Rgba([255, 255, 255, 255]));
     changed.save(&current).unwrap();
 
-    assert_eq!(assert_png_changed(&baseline, &current, 1).unwrap(), 1);
-    assert!(assert_png_changed(&baseline, &current, 2).is_err());
+    assert_eq!(
+        ScreenshotCapture::assert_png_changed(&baseline, &current, 1).unwrap(),
+        1
+    );
+    assert!(ScreenshotCapture::assert_png_changed(&baseline, &current, 2).is_err());
 }
 
 #[test]
@@ -28,10 +40,10 @@ fn screenshot_rgb_assertion_counts_only_pixels_within_tolerance() {
     image.save(&screenshot).unwrap();
 
     assert_eq!(
-        assert_png_contains_rgb(&screenshot, [10, 20, 30], 2, 4).unwrap(),
+        ScreenshotCapture::assert_png_contains_rgb(&screenshot, [10, 20, 30], 2, 4).unwrap(),
         4
     );
-    assert!(assert_png_contains_rgb(&screenshot, [10, 20, 30], 0, 4).is_err());
+    assert!(ScreenshotCapture::assert_png_contains_rgb(&screenshot, [10, 20, 30], 0, 4).is_err());
 }
 
 #[test]
@@ -44,7 +56,8 @@ fn in_memory_color_region_locator_matches_the_png_locator() {
     }
 
     assert_eq!(
-        locate_largest_color_region_in_image(&image, [31, 95, 139], 0, 4, None).unwrap(),
+        ScreenshotCapture::locate_largest_color_region_in_image(&image, [31, 95, 139], 0, 4, None)
+            .unwrap(),
         super::ColorRegion {
             min_x: 2,
             max_x: 5,
@@ -59,20 +72,9 @@ fn in_memory_color_region_locator_matches_the_png_locator() {
 
 #[test]
 fn color_region_locator_limits_search_to_requested_bounds() {
-    let mut image = RgbaImage::from_pixel(10, 8, Rgba([0, 0, 0, 255]));
-    for y in 0..5 {
-        for x in 0..5 {
-            image.put_pixel(x, y, Rgba([31, 95, 139, 255]));
-        }
-    }
-    for y in 5..8 {
-        for x in 7..10 {
-            image.put_pixel(x, y, Rgba([31, 95, 139, 255]));
-        }
-    }
-
+    let image = bounded_region_image();
     assert_eq!(
-        locate_largest_color_region_in_image(
+        ScreenshotCapture::locate_largest_color_region_in_image(
             &image,
             [31, 95, 139],
             0,
@@ -97,11 +99,52 @@ fn color_region_locator_limits_search_to_requested_bounds() {
     );
 }
 
+fn bounded_region_image() -> RgbaImage {
+    let mut image = RgbaImage::from_pixel(IMAGE_WIDTH, IMAGE_HEIGHT, Rgba(BLACK));
+    for y in 0..UPPER_LIMIT {
+        for x in 0..UPPER_LIMIT {
+            image.put_pixel(
+                x,
+                y,
+                Rgba([COLOR[0], COLOR[1], COLOR[2], BLACK[RGB_CHANNELS]]),
+            );
+        }
+    }
+    for y in LOWER_START..LOWER_END {
+        for x in LOWER_X_START..LOWER_X_END {
+            image.put_pixel(
+                x,
+                y,
+                Rgba([COLOR[0], COLOR[1], COLOR[2], BLACK[RGB_CHANNELS]]),
+            );
+        }
+    }
+    image
+}
+
 #[test]
 fn color_region_locator_rejects_invalid_search_bounds() {
-    let image = RgbaImage::from_pixel(8, 6, Rgba([31, 95, 139, 255]));
+    let image = RgbaImage::from_pixel(BOUNDS_WIDTH, BOUNDS_HEIGHT, Rgba([31, 95, 139, 255]));
+    for bounds in invalid_bounds() {
+        assert!(
+            ScreenshotCapture::locate_largest_color_region_in_image(
+                &image,
+                [31, 95, 139],
+                0,
+                1,
+                Some(bounds)
+            )
+            .is_err()
+        );
+    }
+}
 
-    for bounds in [
+const INVALID_BOUND_COUNT: usize = 3;
+const BOUNDS_WIDTH: u32 = 8;
+const BOUNDS_HEIGHT: u32 = 6;
+
+fn invalid_bounds() -> [PngBounds; INVALID_BOUND_COUNT] {
+    [
         PngBounds {
             x: 0,
             y: 0,
@@ -109,8 +152,8 @@ fn color_region_locator_rejects_invalid_search_bounds() {
             height: 1,
         },
         PngBounds {
-            x: 7,
-            y: 5,
+            x: BOUNDS_WIDTH - 1,
+            y: BOUNDS_HEIGHT - 1,
             width: 2,
             height: 1,
         },
@@ -120,10 +163,5 @@ fn color_region_locator_rejects_invalid_search_bounds() {
             width: 1,
             height: 1,
         },
-    ] {
-        assert!(
-            locate_largest_color_region_in_image(&image, [31, 95, 139], 0, 1, Some(bounds))
-                .is_err()
-        );
-    }
+    ]
 }

@@ -18,13 +18,24 @@ impl Execution<'_> {
             .recording
             .as_ref()
             .map(|r| r.fps as f64)
-            .unwrap_or(60.0);
-        let frames = ((s.wait_seconds * fps) as usize).max(30);
+            .unwrap_or(DEFAULT_CAPTURE_FPS as f64);
+        let frames = ((s.wait_seconds * fps) as usize).max(MINIMUM_WAIT_FRAMES);
+        self.wait_workspace_frames(frames)?;
+        self.wait_workspace_ready()?;
+
+        Ok(())
+    }
+
+    fn wait_workspace_frames(&mut self, frames: usize) -> Result<()> {
         for _ in 0..frames {
             self.harness.step();
             maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
         }
-        for _ in 0..200 {
+        Ok(())
+    }
+
+    fn wait_workspace_ready(&mut self) -> Result<()> {
+        for _ in 0..DOCUMENT_READY_POLL_LIMIT {
             self.harness.step();
             maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
             if !self
@@ -37,7 +48,6 @@ impl Execution<'_> {
                 break;
             }
         }
-
         Ok(())
     }
     pub(super) fn assert_active_document(
@@ -52,6 +62,28 @@ impl Execution<'_> {
         &mut self,
         s: &crate::request::AssertDocumentFrameStep,
     ) -> Result<()> {
+        self.wait_for_document_index(s)?;
+        let frame = document_frame_identity(&mut self.harness)
+            .context("expected an active document frame")?;
+        assert_document_frame(
+            Some(&s.format),
+            Some(s.item_count),
+            Some(&s.node_kind),
+            &frame,
+        )?;
+        ensure!(
+            frame.active_index == s.active_index,
+            "document active index mismatch: expected {}, got {}",
+            s.active_index,
+            frame.active_index
+        );
+        Ok(())
+    }
+
+    fn wait_for_document_index(
+        &mut self,
+        s: &crate::request::AssertDocumentFrameStep,
+    ) -> Result<()> {
         let deadline = async_assert_deadline(s.timeout_seconds)?;
         loop {
             let frame = document_frame_identity(&mut self.harness);
@@ -59,7 +91,7 @@ impl Execution<'_> {
                 .as_ref()
                 .is_some_and(|frame| frame.active_index == s.active_index)
             {
-                break;
+                return Ok(());
             }
             ensure!(
                 Instant::now() < deadline,
@@ -76,23 +108,7 @@ impl Execution<'_> {
             );
             self.harness.step();
             maybe_capture_recording_frame(&mut self.harness, self.recording.as_mut())?;
-            sleep_frame(60.0);
+            sleep_frame(POLLING_FPS);
         }
-        let frame = document_frame_identity(&mut self.harness)
-            .context("expected an active document frame")?;
-        assert_document_frame(
-            Some(&s.format),
-            Some(s.item_count),
-            Some(&s.node_kind),
-            &frame,
-        )?;
-        ensure!(
-            frame.active_index == s.active_index,
-            "document active index mismatch: expected {}, got {}",
-            s.active_index,
-            frame.active_index
-        );
-
-        Ok(())
     }
 }

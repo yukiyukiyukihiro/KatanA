@@ -123,16 +123,4 @@ impl DiffReviewUi {
             &[("current", &current), ("total", &total)],
         )
     }
-
-    pub(crate) fn modal_size(ctx: &egui::Context, is_fullscreen: bool) -> egui::Vec2 {
-        if !is_fullscreen {
-            return egui::vec2(super::MODAL_WIDTH, super::MODAL_HEIGHT);
-        }
-
-        let available_size = ctx.content_rect().size();
-        egui::vec2(
-            (available_size.x - super::FULLSCREEN_INSET * 2.0).max(1.0),
-            (available_size.y - super::FULLSCREEN_INSET * 2.0).max(1.0),
-        )
-    }
 }

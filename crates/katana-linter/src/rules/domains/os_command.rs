@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use ignore::WalkBuilder;
 use std::collections::HashSet;
 use std::path::Path;
@@ -16,7 +17,10 @@ impl OsCommandOps {
     pub fn lint(root: &Path) -> Vec<Violation> {
         let (tx, rx) = std::sync::mpsc::channel();
         let os_command_path = root.join("crates/katana-ui/resources/os_commands.json");
-        let valid_keys = Self::load_valid_keys(&os_command_path);
+        let valid_keys = match Self::load_valid_keys(&os_command_path) {
+            Ok(keys) => keys,
+            Err(error) => return vec![error],
+        };
         Self::scan_files(&root.join("crates"), &valid_keys, &tx);
         drop(tx);
         let mut violations: Vec<_> = rx.into_iter().collect();
@@ -49,43 +53,46 @@ impl OsCommandOps {
                 let Ok(entry) = result else {
                     return ignore::WalkState::Continue;
                 };
-                Self::process_file(&entry, &valid_keys, &tx);
+                if let Err(error) = Self::process_file(&entry, &valid_keys, &tx) {
+                    let _ = tx.send(error);
+                }
                 ignore::WalkState::Continue
             })
         });
     }
 
-    fn load_valid_keys(path: &Path) -> HashSet<String> {
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return HashSet::new();
-        };
-        let parsed =
-            serde_json::from_str::<serde_json::Value>(&content).unwrap_or(serde_json::Value::Null);
+    fn load_valid_keys(path: &Path) -> Result<HashSet<String>, Violation> {
+        let content = LinterSourceOps::read(path)?;
+        let parsed = serde_json::from_str::<serde_json::Value>(&content).map_err(|error| {
+            LinterSourceOps::missing(path.to_path_buf(), format!("invalid JSON: {error}"))
+        })?;
         if let Some(obj) = parsed.as_object() {
-            return obj.keys().cloned().collect();
+            return Ok(obj.keys().cloned().collect());
         }
-        HashSet::new()
+        Err(LinterSourceOps::missing(
+            path.to_path_buf(),
+            "expected a JSON object",
+        ))
     }
 
     fn process_file(
         entry: &ignore::DirEntry,
         valid_keys: &HashSet<String>,
         tx: &std::sync::mpsc::Sender<Violation>,
-    ) {
+    ) -> Result<(), Violation> {
         let path = entry.path();
         if !path.is_file()
             || path.ends_with("os_commands.json")
             || path.ends_with("rules/domains/os_command.rs")
         {
-            return;
+            return Ok(());
         }
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return;
-        };
+        let content = LinterSourceOps::read(path)?;
 
         for (line_idx, line) in content.lines().enumerate() {
             Self::check_line(line, path, line_idx, valid_keys, tx);
         }
+        Ok(())
     }
 
     fn check_line(

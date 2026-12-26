@@ -1,10 +1,14 @@
 use super::*;
 use eframe::App as _;
 fn heartbeat_frame(path: &Path) -> Option<u64> {
-    std::fs::read_to_string(path)
-        .ok()?
-        .lines()
-        .find_map(|line| line.strip_prefix("frame=")?.parse::<u64>().ok())
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(error) => panic!("cannot read heartbeat: {error}"),
+    };
+    text.lines()
+        .find_map(|line| line.strip_prefix("frame="))
+        .map(|frame| frame.parse().expect("numeric heartbeat frame"))
 }
 
 fn trace_field_u64(line: &str, field: &str) -> Option<u64> {
@@ -15,7 +19,7 @@ fn trace_field_u64(line: &str, field: &str) -> Option<u64> {
         .next()?;
     let value = value.strip_prefix("Some(").unwrap_or(value);
     let value = value.strip_suffix(')').unwrap_or(value);
-    value.parse().ok()
+    Some(value.parse().expect("numeric trace field"))
 }
 
 fn frame_key(line: &str) -> (u64, u64) {
