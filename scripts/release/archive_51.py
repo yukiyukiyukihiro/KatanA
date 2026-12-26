@@ -8,7 +8,7 @@ import subprocess
 
 VERSION = "0.22.51"
 CHANGE = "v0-22-51-dependency-refresh"
-PREVIEW = "v0-22-54-repair-fullscreen-sidebar-html-scroll"
+PREVIEW = "v0-22-53-repair-fullscreen-sidebar-html-scroll"
 BRANCH = f"release/v{VERSION}-public-release-evidence"
 CHANGES = Path("openspec/changes")
 SPEC = Path("openspec/specs/desktop-release-integrity/spec.md")
@@ -66,7 +66,7 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
 def published_tasks(version=VERSION, change=CHANGE) -> Path:
     if (version, change) not in {
         (VERSION, CHANGE), ("0.22.52", "v0-22-52-release-backlog"),
-        ("0.22.54", PREVIEW),
+        ("0.22.53", PREVIEW),
     }:
         raise ValueError("unexpected archive and version")
     branch = os.environ.get("GITHUB_HEAD_REF") or git("branch", "--show-current").decode().strip()

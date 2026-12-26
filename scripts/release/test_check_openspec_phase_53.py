@@ -1,4 +1,4 @@
-"""v0.22.54 の画面検査を公開後へ持ち越せないことを検査する。"""
+"""v0.22.53 の画面検査を公開後へ持ち越せないことを検査する。"""
 from contextlib import chdir
 from pathlib import Path
 import shutil
@@ -11,7 +11,7 @@ import unittest
 from archive_51 import git, verify_scope
 
 
-CHANGE = "v0-22-54-repair-fullscreen-sidebar-html-scroll"
+CHANGE = "v0-22-53-repair-fullscreen-sidebar-html-scroll"
 RELEASE = Path(__file__).resolve().parent
 TASKS = ("1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "2.3", "3.1", "3.2")
 
@@ -29,7 +29,7 @@ class PreviewReleaseTests(unittest.TestCase):
         self.tasks = self.root / "openspec/changes" / CHANGE / "tasks.md"
         self.tasks.parent.mkdir(parents=True)
 
-    def check(self, mode, pending="", *, ids=TASKS, suffix="", version="0.22.54", change=CHANGE):
+    def check(self, mode, pending="", *, ids=TASKS, suffix="", version="0.22.53", change=CHANGE):
         self.tasks.write_text("".join(
             f"- [{' ' if task == pending else 'x'}] {task} requirement\n" for task in ids
         ) + suffix)
@@ -49,7 +49,7 @@ class PreviewReleaseTests(unittest.TestCase):
         self.assertNotEqual(self.check("pr-bootstrap", ids=TASKS[1:]), 0)
         self.assertNotEqual(self.check("pr-bootstrap", ids=TASKS + ("1.4",)), 0)
         self.assertNotEqual(self.check("pr-bootstrap", suffix="- [ ] feedback\n"), 0)
-        self.assertNotEqual(self.check("pr-bootstrap", version="0.22.53"), 0)
+        self.assertNotEqual(self.check("pr-bootstrap", version="0.22.54"), 0)
         self.assertNotEqual(self.check("pr-bootstrap", change=CHANGE + "-other"), 0)
 
     def test_completed_release_requires_every_task(self):
