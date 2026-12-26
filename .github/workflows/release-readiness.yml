@@ -105,7 +105,7 @@ jobs:
           RELEASE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RELEASE_CONTROL_ONLY: ${{ steps.release_scope.outputs.release_control_only }}
         run: |
-          if [[ "${GITHUB_HEAD_REF}" == release/* && "${RELEASE_CONTROL_ONLY:-false}" != "true" ]]; then
+          if [[ "${GITHUB_HEAD_REF}" == release/* && "${GITHUB_HEAD_REF}" != release/ci-maintenance-* && "${RELEASE_CONTROL_ONLY:-false}" != "true" ]]; then
             version="${GITHUB_HEAD_REF#release/v}"
             version="${version%%-*}"
           else
@@ -126,6 +126,8 @@ jobs:
             ./scripts/release/check-pr-ready.sh "$version" --post-release-evidence
           elif [[ "$version" == "0.22.42" ]]; then
             ./scripts/release/check-pr-ready.sh "$version" --automated-release
+          elif [[ "${GITHUB_HEAD_REF}" == fix/maintenance-* || "${GITHUB_HEAD_REF}" == fix/github-owner-rename-* || "${GITHUB_HEAD_REF}" == release/ci-maintenance-* ]]; then
+            ./scripts/release/check-pr-ready.sh "$version" --maintenance
           elif [[ "${RELEASE_CONTROL_ONLY:-false}" == "true" ]]; then
             ./scripts/release/check-pr-ready.sh "$version" --release-control-only
           else
@@ -142,7 +144,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag_commit="$(gh api repos/HiroyukiFuruno/KatanA/commits/v0.22.42 --jq .sha)"
+          tag_commit="$(gh api repos/yukiyukiyukihiro/KatanA/commits/v0.22.42 --jq .sha)"
           [[ "$tag_commit" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid published tag commit" >&2; exit 1; }
           echo "Verification controller: $GITHUB_SHA; published artifact source: $tag_commit"
           python3 -B scripts/release/test-published-git-source.py
@@ -150,11 +152,11 @@ jobs:
           python3 -B scripts/release/test-postpublication-run-admission.py
           python3 -B scripts/release/test-postpublication-source-binding.py
           work="$(mktemp -d "${RUNNER_TEMP}/katana-post-release.XXXXXX")"
-          selection="$(python3 -B scripts/release/postpublication_run_admission.py --repository HiroyukiFuruno/KatanA --source "$tag_commit" --version v0.22.42 --output "$work/run-admission.json")"
+          selection="$(python3 -B scripts/release/postpublication_run_admission.py --repository yukiyukiyukihiro/KatanA --source "$tag_commit" --version v0.22.42 --output "$work/run-admission.json")"
           echo "admission_path=$work/run-admission.json" >> "$GITHUB_OUTPUT"
           read -r build_run build_attempt build_sha <<< "$selection"
           [[ "$build_run" =~ ^[1-9][0-9]*$ && "$build_attempt" =~ ^[1-9][0-9]*$ && "$build_sha" == "$tag_commit" ]] || { echo "Published tag has no verified successful build run" >&2; exit 1; }
-          gh run download "$build_run" --repo HiroyukiFuruno/KatanA --dir "$work/manifests" --name artifacts-identity-macos --name artifacts-identity-linux --name artifacts-identity-windows
+          gh run download "$build_run" --repo yukiyukiyukihiro/KatanA --dir "$work/manifests" --name artifacts-identity-macos --name artifacts-identity-linux --name artifacts-identity-windows
           for platform in macos linux windows; do
             mv "$work/manifests/artifacts-identity-$platform/identity-$platform.json" "$work/manifests/artifacts-identity-$platform/identity.json"
           done
