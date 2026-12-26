@@ -1,4 +1,4 @@
-use crate::shell::TREE_ROW_HEIGHT;
+use super::entry_row::EntryRow;
 use crate::shell_ui::TreeRenderContext;
 use eframe::egui;
 
@@ -31,38 +31,36 @@ impl<'a, 'b, 'c> DirectoryEntryNode<'a, 'b, 'c> {
             egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, is_open);
         state.set_open(is_open);
         let file_tree_color = ui.visuals().text_color();
-        let (rect, mut resp) = ui.allocate_at_least(
-            egui::vec2(ui.available_width(), TREE_ROW_HEIGHT),
-            egui::Sense::click_and_drag(),
+        let row = EntryRow::allocate(ui);
+        let target = self.drag(ui, &row, is_open);
+        self.paint(
+            ui,
+            row.rect,
+            &row.response,
+            is_open,
+            file_tree_color,
+            target.as_deref(),
         );
-        resp = if ui.ctx().is_being_dragged(resp.id) {
-            resp.on_hover_cursor(egui::CursorIcon::Grabbing)
-        } else {
-            resp.on_hover_cursor(egui::CursorIcon::Grab)
-        };
-
-        let target = self.drag(ui, rect, &resp, is_open);
-        self.paint(ui, rect, &resp, is_open, file_tree_color, target.as_deref());
-        self.interact(ui, resp, state, is_open);
+        self.interact(ui, row.response, state, is_open);
     }
     fn drag(
         &mut self,
         ui: &mut egui::Ui,
-        rect: egui::Rect,
-        resp: &egui::Response,
+        row: &EntryRow,
         is_open: bool,
     ) -> Option<std::path::PathBuf> {
+        let resp = &row.response;
         let path = self.path;
         if resp.drag_started() {
             resp.dnd_set_drag_payload(path.to_path_buf());
         }
         let drag_target_dir = self.drop_target(ui);
-        if resp.drag_started() || ui.ctx().is_being_dragged(resp.id) {
+        if resp.drag_started() || row.dragged {
             crate::views::panels::explorer::drag::ExplorerDragUi::render_drag_ghost(
                 ui,
                 path,
                 true,
-                rect,
+                row.rect,
                 self.ctx.ws_root,
                 if is_open {
                     crate::icon::Icon::FolderOpen

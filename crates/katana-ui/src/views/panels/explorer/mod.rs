@@ -5,6 +5,7 @@ pub mod dir_entry;
 pub mod dir_entry_paint;
 pub mod drag;
 pub mod empty;
+mod entry_row;
 pub mod file_entry;
 pub mod file_entry_paint;
 mod filter_pattern;
