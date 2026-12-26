@@ -1,4 +1,5 @@
-#!/bin/zsh
+#!/bin/zsh -f
+# WHY: .zshenv が事前に検査した Cargo ツールの探索順を上書きするのを防ぐ。
 # =============================================================================
 # KatanA — Coverage Gate (100% Line Coverage)
 # =============================================================================
@@ -6,6 +7,18 @@
 # =============================================================================
 
 set -euo pipefail
+
+# WHY: 計測中に古いツールで既存データを消さないよう、実行するシェルの中で確認する。
+expected='cargo-llvm-cov 0.9.4'
+actual=$(cargo llvm-cov --version)
+if [[ "$actual" != "$expected" ]]; then
+    echo "Expected $expected, got $actual" >&2
+    exit 1
+fi
+echo "Coverage tool: $actual"
+if [[ $# == 1 && "$1" == "--check-tool" ]]; then
+    exit 0
+fi
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 # WHY: Exclusions are granted based on specific architectural justifications, not as a shortcut.

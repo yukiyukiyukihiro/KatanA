@@ -97,6 +97,18 @@ class InventoryWiringTests(unittest.TestCase):
         self.assertLess(source.index("export KATANA_KDV_OFFICE_WORKER"),
                         source.index("record-test-invocation.py"))
 
+    def test_coverage_checks_the_workflow_tool_before_clean_and_build(self) -> None:
+        script = (ROOT / "scripts/ci/coverage.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        maintenance = (ROOT / "just/maintenance.just").read_text(encoding="utf-8")
+        self.assertTrue(script.startswith("#!/bin/zsh -f\n"))
+        pin, = re.findall(r"(?m)^ +tool: cargo-llvm-cov@([0-9.]+)$", workflow)
+        self.assertIn(f"expected='cargo-llvm-cov {pin}'", script)
+        self.assertLess(script.index("actual=$(cargo llvm-cov --version)"), script.index("--check-tool"))
+        self.assertLess(script.index("--check-tool"), script.index("cargo llvm-cov clean"))
+        self.assertIn("check-full: check-stable-rust check-coverage-tool ", maintenance)
+        self.assertIn("scripts/ci/coverage.sh --check-tool", maintenance)
+
     def test_coverage_records_four_distinct_original_test_selections(self) -> None:
         source = (ROOT / "scripts/ci/coverage.sh").read_text(encoding="utf-8")
         for phase, selection in (
