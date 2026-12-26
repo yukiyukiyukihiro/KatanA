@@ -2,6 +2,15 @@
 
 All notable changes to KatanA Desktop. This file records the changes to KatanA Desktop.
 
+## [0.22.53] - 2026-12-26 18:55:52 (UTC)
+
+### 🐛 Bug Fixes
+
+- Keep the buttons on the right edge of the preview fully visible and their click targets aligned when switching to full screen.
+- Make vertical scrolling in HTML follow trackpad movement, including the last movement before you lift your fingers.
+- Prevent the table of contents panel from opening when you hover over its button while viewing HTML.
+- On Windows, keep the arrow pointer when selecting workspace files and folders. Show the move cursor only while dragging.
+
 ## [0.22.52] - 2026-12-22 05:20:21 (UTC)
 
 ### ✨ Improvements
