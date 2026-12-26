@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 set -euo pipefail
 
 source "${0:A:h}/clear-git-environment.zsh"
@@ -41,8 +41,6 @@ python3 -B scripts/release/test-classify-release-change.py
 python3 -B scripts/release/test-release-control-gate.py
 python3 -B scripts/release/test_ci_run_receipt.py
 python3 -B scripts/release/test_cleanup_opt_in.py
-python3 -B scripts/release/test_check_openspec_phase_47.py
-python3 -B scripts/release/test_check_openspec_phase_54.py
 python3 -B scripts/release/test_publication_records_47.py
 python3 -B scripts/release/test-postpublication-source-binding.py
 python3 -B scripts/release/test-postpublication-run-admission.py
@@ -51,6 +49,7 @@ python3 scripts/release/test-commit-issue-reference.py
 python3 scripts/release/test-issue-reference-live.py
 # WHY: 初回ビルドを実行時間の上限に含めず、既存の判定処理だけを30秒で検査する。
 cargo build --locked --offline --quiet -p katana-linter --bin dependency-contract
+# WHY: 版ごとの OpenSpec 試験はこの探索で一度ずつ実行し、旧候補のファイル名を残さない。
 python3 -m unittest discover -s scripts/release -p 'test_*.py'
 success "Release flow ownership contract is enforced."
 

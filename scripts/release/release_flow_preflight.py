@@ -4,6 +4,24 @@ from release_flow_fixtures import ROOT, run_blocks
 
 
 class PreflightCases:
+    def test_preflight_references_existing_scripts_and_discovers_phase_suites_once(self) -> None:
+        import re
+
+        release = ROOT / "scripts/release"
+        script = (release / "preflight.sh").read_text(encoding="utf-8")
+        for path in re.findall(r"(?<![\w/])scripts/[\w./-]+\.(?:py|zsh|sh)\b", script):
+            self.assertTrue((ROOT / path).is_file(), path)
+        self.assertEqual(script.count("python3 -m unittest discover -s scripts/release -p 'test_*.py'"), 1)
+        self.assertNotIn("scripts/release/test_check_openspec_phase_", script)
+        discovered = {p.name for p in release.glob("test_*.py")}
+        for phase in ("47", "53"):
+            self.assertIn(f"test_check_openspec_phase_{phase}.py", discovered)
+
+    def test_release_shells_preserve_the_validated_tool_search_path(self) -> None:
+        for name in ("check-pr-ready.sh", "preflight.sh"):
+            script = (ROOT / "scripts/release" / name).read_text(encoding="utf-8")
+            self.assertTrue(script.startswith("#!/bin/zsh -f\n"), name)
+
     def test_native_dependency_contract_is_built_once_before_release_unit_tests(self) -> None:
         preflight = (ROOT / "scripts/release/preflight.sh").read_text(encoding="utf-8")
         build = "cargo build --locked --offline --quiet -p katana-linter --bin dependency-contract"
