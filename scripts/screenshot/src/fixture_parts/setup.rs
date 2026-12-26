@@ -1,5 +1,6 @@
 use crate::request::{Fixture, FixtureSettings, WorkspaceFile};
 use anyhow::{Context, Result};
+use source::FixtureSources;
 use std::path::{Path, PathBuf};
 
 pub struct FixtureEnv {
@@ -43,8 +44,10 @@ fn prepare_workspace(fixture: &Fixture, tmp_root: &Path) -> Result<Option<PathBu
     let resolved = match &fixture.workspace_dir {
         Some(path) => canonical_workspace(path)?,
         None => {
+            let generated = std::env::var_os("FIXTURE_TARGET_DIR").map(PathBuf::from);
+            let sources = FixtureSources::new(generated);
             for file in &fixture.workspace_files {
-                write_workspace_file(file, &dir)?;
+                write_workspace_file(file, &dir, &sources)?;
             }
             dir
         }
@@ -80,7 +83,11 @@ fn write_settings(
     Ok(())
 }
 
-fn write_workspace_file(file: &WorkspaceFile, workspace_dir: &Path) -> Result<()> {
+fn write_workspace_file(
+    file: &WorkspaceFile,
+    workspace_dir: &Path,
+    sources: &FixtureSources,
+) -> Result<()> {
     let dest = fixture_destination(file.name(), workspace_dir)?;
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)
@@ -91,7 +98,8 @@ fn write_workspace_file(file: &WorkspaceFile, workspace_dir: &Path) -> Result<()
         WorkspaceFile::Text { name, content } => std::fs::write(&dest, content)
             .with_context(|| format!("writing fixture file {name}"))?,
         WorkspaceFile::Copy { name, source } => {
-            let source = PathBuf::from(source)
+            let source = sources
+                .resolve(source)?
                 .canonicalize()
                 .with_context(|| format!("copy source not found for fixture file {name}"))?;
             std::fs::copy(source, &dest).with_context(|| format!("copying fixture file {name}"))?;

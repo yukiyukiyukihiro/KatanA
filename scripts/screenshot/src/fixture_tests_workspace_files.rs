@@ -18,7 +18,7 @@
                 content: "must not escape".to_owned(),
             };
             assert!(
-                write_workspace_file(&file, &workspace).is_err(),
+                write_workspace_file(&file, &workspace, &FixtureSources::default()).is_err(),
                 "accepted {name:?}"
             );
             assert!(!absolute.exists());
@@ -45,7 +45,7 @@
                 name: name.to_owned(),
                 content: "overwrite".to_owned(),
             };
-            assert!(write_workspace_file(&file, &workspace).is_err());
+            assert!(write_workspace_file(&file, &workspace, &FixtureSources::default()).is_err());
             assert_eq!(std::fs::read_to_string(&protected)?, "unchanged");
         }
         Ok(())
@@ -70,7 +70,7 @@
             },
         ];
         for file in &files {
-            write_workspace_file(file, &workspace)?;
+            write_workspace_file(file, &workspace, &FixtureSources::default())?;
         }
         assert_eq!(
             std::fs::read_to_string(workspace.join("nested/text.txt"))?,
@@ -79,6 +79,30 @@
         assert_eq!(
             std::fs::read_to_string(workspace.join("nested/copy.txt"))?,
             "copied"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn generated_file_copy_requires_this_runs_output() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let workspace = root.path().join("workspace");
+        let generated = root.path().join("active target/screenshot-fixtures");
+        std::fs::create_dir(&workspace)?;
+        std::fs::create_dir_all(&generated)?;
+        let sources = FixtureSources::new(Some(generated.clone()));
+        let file = WorkspaceFile::Copy {
+            name: "copied.txt".to_owned(),
+            source: "target/screenshot-fixtures/current.txt".to_owned(),
+        };
+
+        assert!(write_workspace_file(&file, &workspace, &sources).is_err());
+        assert!(!workspace.join("copied.txt").exists());
+        std::fs::write(generated.join("current.txt"), "current run")?;
+        write_workspace_file(&file, &workspace, &sources)?;
+        assert_eq!(
+            std::fs::read_to_string(workspace.join("copied.txt"))?,
+            "current run"
         );
         Ok(())
     }

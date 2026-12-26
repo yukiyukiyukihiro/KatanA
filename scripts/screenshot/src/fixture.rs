@@ -1,3 +1,6 @@
+#[path = "fixture_parts/source.rs"]
+mod source;
+
 include!("fixture_parts/setup.rs");
 include!("fixture_parts/settings.rs");
 #[cfg(test)]
