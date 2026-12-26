@@ -6,9 +6,10 @@ from __future__ import annotations
 def steps() -> list[tuple[str, list[str]]]:
     """CIの順序を保った、rtk投入前のargvを返す。"""
     return [
+        ("resource-ci", ["python3", "-B", "-X", "warn_default_encoding", "-W", "error::EncodingWarning",
+                         "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_ci_resource_contract.py", "-v"]),
         ("type-check", ["cargo", "check", "--workspace"]),
         ("resource-contract", ["python3", "-B", "scripts/release/test-draft-ci-contract.py", "-v"]),
-        ("resource-ci", ["python3", "-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_ci_resource_contract.py", "-v"]),
         ("resource-profiler", ["python3", "-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_native_profiler_job_contract.py", "-v"]),
         ("resource-observe", ["python3", "-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_observe_ci_command.py", "-v"]),
         ("resource-windows-observe", ["python3", "-B", "-m", "unittest", "discover", "-s", "scripts/ci", "-p", "test_windows_ci_observation_contract.py", "-v"]),

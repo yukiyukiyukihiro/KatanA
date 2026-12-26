@@ -103,5 +103,5 @@ class RustChannelTest(unittest.TestCase):
     def test_regular_ci_installs_the_stable_channel(self):
         workflows = Path(__file__).resolve().parents[3] / ".github/workflows"
         for name in ("test-and-build.yml", "release-readiness.yml"):
-            text = (workflows / name).read_text()
+            text = (workflows / name).read_text(encoding="utf-8")
             self.assertEqual(set(re.findall(r"^ +toolchain: (\S+)", text, re.M)), {"stable"})

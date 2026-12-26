@@ -40,10 +40,23 @@ class PlatformToolchainTest(unittest.TestCase):
             self.assertIn("KATANA_RUST_TOOLCHAIN=1.101.0", build.call_args.args[0])
             self.assertEqual(probe.call_args.args[0][-3:], ["rustc", service, "-vV"])
 
+    def test_encoding_guard_runs_before_compilation(self):
+        from ci_build_contract import current_test_job, step_block
+
+        name = "Verify build prerequisites"
+        job = current_test_job()
+        step = step_block(job, name)
+        command = ("python3 -B -X warn_default_encoding -W error::EncodingWarning "
+                   "-m unittest discover -s scripts/ci -p test_ci_resource_contract.py -v")
+        self.assertIn(command, step)
+        self.assertNotIn("continue-on-error", step)
+        self.assertLess(job.index(name), job.index("- name: Check types"))
+        self.assertIn(command, (ROOT / "just/tests.just").read_text(encoding="utf-8"))
+
     def test_full_and_push_gates_validate_rust_before_build(self):
         for recipe, file in (("check-full", "maintenance.just"), ("check-push", "tests.just")):
-            source = (ROOT / "just" / file).read_text()
+            source = (ROOT / "just" / file).read_text(encoding="utf-8")
             self.assertIn(f"{recipe}: check-stable-rust ", source)
         for name in ("linux", "windows"):
-            source = (ROOT / f"platforms/{name}/ci/Dockerfile").read_text()
+            source = (ROOT / f"platforms/{name}/ci/Dockerfile").read_text(encoding="utf-8")
             self.assertIn('rustup default "$KATANA_RUST_TOOLCHAIN"', source)
