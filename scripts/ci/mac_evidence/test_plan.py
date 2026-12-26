@@ -83,7 +83,7 @@ class MacPlanContractTest(unittest.TestCase):
         diag = (WORKFLOW.parent / "html-failure-diagnostics.yml").read_text()
         native = diag[diag.index("  native-sample:\n"):].split("\n  windows-", 1)[0]
         self.assertEqual(digest(("  test:\n" + jobs).encode()),
-                         "8f6d9cc5abcfcb98e7f1a50359e5a0e335f2ac6dab865f7a2072152f521eeb29")
+                         "78244c670080259809b0f93f91c34151c68749b7458a90924e8c7ebd1c630b58")
         self.assertEqual(digest(native.encode()),
                          "a886e3369f0b4957b960c08b96d213b508ef8fe19978b46a89b8e686e96ff0cc")
         self.assertEqual(digest(canonical([steps(), SETTINGS]).encode()),

@@ -53,7 +53,7 @@ def positive(n):
 def check_platform(tools, stable):
     require(set(tools) == {"arch", "system", "rust", "rust_commit", "coverage", "llvm", "sweep", "just", "python"})
     require(tools["arch"] == "arm64" and tools["coverage"] == "1.99.1")
-    require(tools["llvm"] == "0.9.1" and tools["sweep"] == "0.8.0")
+    require(tools["llvm"] == "0.9.4" and tools["sweep"] == "0.8.0")
     for field in ("system", "rust", "just", "python"):
         require(re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", tools[field]))
     require(tools["system"].split(".")[0] == "27")

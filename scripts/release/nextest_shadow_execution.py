@@ -15,8 +15,8 @@ from cargo_clean_guard import cargo_command
 from native_test_run_identity import INPUT_ENVIRONMENT, file_digest
 from worker_snapshot import snapshot_worker
 
-NEXTEST_VERSION = "0.9.148"
-LLVM_COV_VERSION = "0.9.1"
+NEXTEST_VERSION = "0.9.154"
+LLVM_COV_VERSION = "0.9.4"
 
 
 def verify_tools(cargo: list[str], environment: dict[str, str], repo: Path) -> dict[str, str]:

@@ -31,13 +31,13 @@ def pinned_installer(source, job, step, tool):
 class InventoryWiringTests(unittest.TestCase):
     def test_tool_installers_share_the_pinned_coverage_compatible_revision(self) -> None:
         cases = (("release-readiness.yml", "release-check", "Install Linux release check tools", "just"),
-                 ("release-readiness.yml", "release-check", "Install release validation tools", "cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"),
-                 ("build-and-release.yml", "preflight", "Install release validation tools", "cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"),
-                 ("build-and-release.yml", "cleanup_default", None, "just,cargo-deny@0.20.2"),
+                 ("release-readiness.yml", "release-check", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
+                 ("build-and-release.yml", "preflight", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
+                 ("build-and-release.yml", "cleanup_default", None, "just,cargo-deny@0.22.3"),
                  ("test-and-build.yml", "test", "Install just", "just"),
-                 ("test-and-build.yml", "test", "Install coverage tool", "cargo-llvm-cov@0.9.1"),
+                 ("test-and-build.yml", "test", "Install coverage tool", "cargo-llvm-cov@0.9.4"),
                  ("test-and-build.yml", "lint", "Install just", "just"),
-                 ("test-and-build.yml", "supply-chain", "Install cargo-deny", "cargo-deny@0.20.2"))
+                 ("test-and-build.yml", "supply-chain", "Install cargo-deny", "cargo-deny@0.22.3"))
         revisions = []
         for filename, job, step, tool in cases:
             with self.subTest(workflow=filename, job=job, step=step):
@@ -82,10 +82,10 @@ class InventoryWiringTests(unittest.TestCase):
                 body = source.split(f"\n  {name}:\n", 1)[1]
                 job = re.split(r"\n  [a-zA-Z_][\w-]*:\n", body, maxsplit=1)[0]
                 self.assertIn("components: llvm-tools-preview", job)
-                self.assertIn("tool: cargo-deny@0.20.2,cargo-llvm-cov@0.9.1", job)
+                self.assertIn("tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4", job)
                 self.assertNotIn("~/.cargo/bin", job)
                 self.assertLess(job.index("components: llvm-tools-preview"),
-                                job.index("tool: cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"))
+                                job.index("tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"))
 
     def test_normal_entry_preserves_worker_and_original_nonrecording_command(self) -> None:
         source = (ROOT / "scripts/ci/with-office-test-worker.sh").read_text(encoding="utf-8")

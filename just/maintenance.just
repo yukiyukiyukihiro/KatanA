@@ -51,7 +51,7 @@ lint-impacted:
     {{RTK_CMD}}scripts/runner/impacted.py clippy
 
 # Full verification (fmt + clippy + fixture IT + 100% coverage; ast-lint runs inside coverage)
-check-full: test-cargo-sweep-contract test-ci-resource-contract fmt-check lint test-integration coverage check-platforms supply-chain
+check-full: check-stable-rust test-cargo-sweep-contract test-ci-resource-contract fmt-check lint test-integration coverage check-platforms supply-chain
     @echo "✅ All checks passed"
 
 # 所有ラベルのあるDocker資源の保持状態と参照を確認する（削除しない）。

@@ -34,7 +34,7 @@ def published():
     return parse_channel(result)
 
 
-def parse_compiler(output: str) -> tuple[str, str]:
+def parse_compiler(output: str, hosts=(MAC,)) -> tuple[str, str]:
     values = {}
     for line in output.splitlines():
         key, sep, value = line.partition(": ")
@@ -42,8 +42,8 @@ def parse_compiler(output: str) -> tuple[str, str]:
             if key in values:
                 raise ValueError("Conflicting rustc identity")
             values[key] = value
-    if values.get("host") != MAC:
-        raise ValueError("Expected native Apple Silicon rustc")
+    if values.get("host") not in hosts:
+        raise ValueError(f"Unexpected rustc host, expected one of {hosts}")
     return values["release"], values["commit-hash"]
 
 

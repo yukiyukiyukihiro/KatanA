@@ -47,7 +47,7 @@ class PreflightCases:
             install,
             r"(?m)^        uses:[ \t]+taiki-e/install-action@[0-9a-f]{40}(?:[ \t]+#.*)?[ \t]*$",
         )
-        self.assertIn("tool: cargo-llvm-cov@0.9.1", install)
+        self.assertIn("tool: cargo-llvm-cov@0.9.4", install)
         self.assertIn("fallback: none", install)
         condition = ("if: runner.os == 'macOS' && (github.event_name == 'pull_request' || github.event_name == 'push' || "
                      "(github.event_name == 'workflow_dispatch' "

@@ -16,7 +16,7 @@ def verify_tools_before_readiness(workflow: str):
     runner = "runs-on: macos-latest"
     if "  release-check:" in native_job:
         runner = "runs-on: ${{ needs.local-evidence.result == 'success' && needs.local-evidence.outputs.proof != '' && 'ubuntu-latest' || 'macos-latest' }}"
-        for command in ("tool: just", "sudo apt-get install -y zsh", "npm install --global lefthook@2.2.0"):
+        for command in ("tool: just", "sudo apt-get install -y zsh", "npm install --global lefthook@2.3.3"):
             if not 0 <= native_job.find(command) < readiness:
                 raise ValueError("Linux readiness requires the same hook tools")
     if runner not in native_job or tools < 0 or readiness < tools:

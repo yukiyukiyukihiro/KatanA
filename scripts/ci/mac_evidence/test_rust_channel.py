@@ -69,7 +69,7 @@ class RustChannelTest(unittest.TestCase):
               patch("measure.platform.mac_ver", return_value=("27.2",)),
               patch("measure.platform.python_version", return_value="3.14.3"),
               patch("measure.local_compiler", return_value=("1.101.0", "1"*40)),
-              patch("measure.tool", side_effect=["1.59.0", "1.99.1", "0.9.1", "0.8.0"]),
+              patch("measure.tool", side_effect=["1.59.0", "1.99.1", "0.9.4", "0.8.0"]),
               patch("collect.execute") as heavy, patch("collect.master") as lookup):
             with self.assertRaisesRegex(ValueError, "Expected Rust stable 1.102.0"):
                 collect.collect(1, False)

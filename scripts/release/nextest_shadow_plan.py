@@ -3,7 +3,7 @@
 from pathlib import Path
 
 
-VERSION = "0.9.148"
+VERSION = "0.9.154"
 PHASES = {
     "workspace-lib-bin": ("--workspace", "--lib", "--bins"),
     "workspace-integration": ("--workspace", "--test", "*", "--exclude", "katana-ui",

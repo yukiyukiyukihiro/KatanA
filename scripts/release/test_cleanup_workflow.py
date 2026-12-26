@@ -26,7 +26,7 @@ class CleanupWorkflowTests(unittest.TestCase):
         execute = job.index("scripts/release/run-release-cleanup.py")
         self.assertLess(owner, resolve)
         self.assertLess(resolve, execute)
-        for required in ("docker compose version", "cargo-deny@0.20.2", "setup-bun@",
+        for required in ("docker compose version", "cargo-deny@0.22.3", "setup-bun@",
                          '"--pull-request" "$SOURCE_PR"', '--expected "$EXPECTED"', "--remote",
                          '--merge-commit "$MERGE_COMMIT"', '--pull-request "$PULL_REQUEST"'):
             self.assertIn(required, job)
