@@ -3,7 +3,7 @@ import { TeX } from "@mathjax/src/js/input/tex.js";
 import { SVG } from "@mathjax/src/js/output/svg.js";
 import { liteAdaptor } from "@mathjax/src/js/adaptors/liteAdaptor.js";
 import { RegisterHTMLHandler } from "@mathjax/src/js/handlers/html.js";
-import { OptionList } from "@mathjax/src/js/util/Options.js";
+import type { OptionList } from "@mathjax/src/js/util/Options.js";
 import "@mathjax/src/js/input/tex/action/ActionConfiguration.js";
 import "@mathjax/src/js/input/tex/ams/AmsConfiguration.js";
 import "@mathjax/src/js/input/tex/amscd/AmsCdConfiguration.js";
@@ -75,6 +75,30 @@ const PACKAGES = [
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
 
+function svgElement(markup: string): string {
+	const svg = markup.match(/<svg[^>]*>[\s\S]*<\/svg>/)?.[0];
+	if (!svg) {
+		throw new Error("MathJax did not produce an SVG element");
+	}
+	return svg;
+}
+
+function renderError(svg: string): Error {
+	return new Error(svg.match(/title="([^"]+)"/)?.[1] ?? "MathJax reported a rendering error");
+}
+
+function checkedSvg(markup: string): string {
+	const svg = svgElement(markup);
+	if (svg.includes("data-mjx-error")) {
+		throw renderError(svg);
+	}
+	return svg;
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
 function renderMath(
 	latex: string,
 	options: OptionList | undefined,
@@ -85,17 +109,9 @@ function renderMath(
 		const doc = mathjax.document("", { InputJax: tex, OutputJax: svg });
 		const node = doc.convert(latex, options);
 
-		const svgString = adaptor.outerHTML(node);
-		const svgTag = svgString.match(/<svg[^>]*>[\s\S]*<\/svg>/g)![0];
-
-		// エラーをチェックする
-		if (svgTag.includes("data-mjx-error")) {
-			const errorTitle = svgTag.match(/title="([^"]+)"/)![1];
-			throw new Error(errorTitle);
-		}
-		return svgTag;
+		return checkedSvg(adaptor.outerHTML(node));
 	} catch (error: unknown) {
-		throw new Error(error instanceof Error ? error.message : String(error));
+		throw new Error(errorMessage(error));
 	}
 }
 

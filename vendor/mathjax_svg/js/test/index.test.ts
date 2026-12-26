@@ -34,6 +34,16 @@ test.each(physicsExpressions)("renders Physics expression %s from source", (expr
   assertPhysicsExpression(sourceRender, expression, width);
 });
 
+test("reports the same invalid TeX in the source and the bundle", async () => {
+  await import("../out/index.mjs");
+  const bundleRender = globalThis.__katana_mathjax_render;
+  if (!bundleRender) {
+    throw new Error("Generated MathJax bundle did not initialize the renderer");
+  }
+  expect(() => sourceRender("\\frac{1}{", undefined)).toThrow("Missing close brace");
+  expect(() => bundleRender("\\frac{1}{", undefined)).toThrow("Missing close brace");
+});
+
 test.each(physicsExpressions)(
   "renders Physics expression %s from bundle",
   async (expression, width) => {
