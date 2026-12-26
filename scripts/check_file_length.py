@@ -91,8 +91,11 @@ def approved_library(name, data):
 
 
 def implementation(path):
-    name = path.name.lower()
-    return (path.suffix.lower() in EXTENSIONS
+    # バックアップを重ねても、元の実装ファイルと同じ基準で数える。
+    name = path.name.lower().rstrip("~")
+    while name.endswith((".bak", ".backup", ".old", ".orig", ".tmp")):
+        name = name.rsplit(".", 1)[0].rstrip("~")
+    return (Path(name).suffix in EXTENSIONS
             or path.parts[0] == ".githooks"
             or name in {"justfile", "makefile", "dockerfile", "openspec"}
             or name.startswith(("dockerfile.", "makefile.")))

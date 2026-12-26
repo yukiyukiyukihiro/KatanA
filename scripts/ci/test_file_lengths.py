@@ -46,6 +46,16 @@ class ImplementationLines(unittest.TestCase):
         self.check("--all", *names)
         self.check("--staged")
 
+    def test_backup_suffix_does_not_hide_implementation(self):
+        names = ("mod.rs.bak", "app.py.OLD", "view.ts.orig~", "Dockerfile.backup", "hook.sh.bak.tmp")
+        self.write_lines((*names, "notes.md.bak", "Cargo.toml.orig"), 201)
+        self.check("--all", *names)
+        self.check("--worktree", *names)
+        self.git("add", "--", *names)
+        self.check("--staged", *names)
+        self.git("commit", "-qm", "backup")
+        self.check("HEAD^", *names)
+
     def check_git_processes(self, mode, *failed):
         trace = self.repo / "git-trace.json"
         trace.write_bytes(b"")
