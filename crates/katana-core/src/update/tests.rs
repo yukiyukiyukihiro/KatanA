@@ -29,6 +29,17 @@ fn invalid_release_parts_never_offer_an_upgrade() {
 }
 
 #[test]
+fn changelog_labels_never_make_a_release_eligible_for_download() {
+    let labeled = "v0.22.1-1-beta";
+    assert_eq!(UpdateOps::compare_versions(labeled, "0.22.1-1"), 1);
+    assert_eq!(UpdateOps::compare_versions(labeled, "0.22.1-2"), -1);
+    assert_eq!(UpdateOps::compare_versions(labeled, "0.22.1-1-rc"), 0);
+    assert_eq!(UpdateOps::compare_versions("1..2-beta", "0.22.1"), 0);
+    assert!(!UpdateOps::is_newer_version("0.22.1-1", labeled));
+    assert!(!UpdateOps::is_newer_version(labeled, "0.22.2"));
+}
+
+#[test]
 fn test_update_manager_initial_state() {
     let target = std::path::PathBuf::from("/Applications/KatanA.app");
     let manager = UpdateManager::new("0.6.4".to_string(), target.clone());
