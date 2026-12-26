@@ -9,10 +9,13 @@ from execute import execute
 from github import git, identify, master, publish
 from measure import collect_metrics, platform_record
 from receipt import canonical, check_data, require
+from rust_channel import published
 
 
 def collect(number, submit):
-    tools = platform_record()
+    stable = published()
+    tools = platform_record(stable)
+    print(f"Verified Rust stable {stable[0]} ({stable[1]}) before local checks", flush=True)
     base, head = master(), git("rev-parse", "HEAD")
     expected = identify("collect", number, base, head)
     root = Path("tmp/mac-evidence")
@@ -24,8 +27,9 @@ def collect(number, submit):
     results = execute(directory)
     payload = dict(target=expected, tools=tools, results=results, measured=collect_metrics(directory),
                    start=start, end=int(time.time()))
-    check_data(payload, expected, int(time.time()))
-    require(platform_record() == tools and identify("collect", number, base, head) == expected)
+    current = published()
+    check_data(payload, expected, int(time.time()), current)
+    require(platform_record(current) == tools and identify("collect", number, base, head) == expected)
     (directory / "report.json").write_text(canonical(payload) + "\n")
     if submit:
         publish(payload)

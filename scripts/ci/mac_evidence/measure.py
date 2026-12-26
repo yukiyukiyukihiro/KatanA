@@ -6,6 +6,7 @@ import re
 import subprocess
 
 from receipt import check_platform, digest, require
+from rust_channel import local_compiler
 
 
 def tool(*args):
@@ -13,15 +14,16 @@ def tool(*args):
     return re.search(r"\d+\.\d+\.\d+", text)[0]
 
 
-def platform_record():
+def platform_record(stable):
     require(platform.system() == "Darwin")
+    version, commit = local_compiler()
     tools = {
         "arch": platform.machine(), "system": platform.mac_ver()[0],
         "python": platform.python_version(), "just": tool("just", "--version"),
-        "rust": tool("rustc", "+stable", "--version"), "coverage": tool("rustc", "+1.99.1", "--version"),
+        "rust": version, "rust_commit": commit, "coverage": tool("rustc", "+1.99.1", "--version"),
         "llvm": tool("cargo", "llvm-cov", "--version"), "sweep": tool("cargo", "sweep", "--version"),
     }
-    check_platform(tools)
+    check_platform(tools, stable)
     return tools
 
 

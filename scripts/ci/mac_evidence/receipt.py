@@ -8,6 +8,7 @@ from pathlib import Path
 
 from binding import OWNER
 from plan import steps
+from rust_channel import check_compiler
 
 MARK = "<!-- katana-macos-ci-v1 -->\n"
 DAY = 86400
@@ -49,14 +50,15 @@ def positive(n):
     require(type(n) is int and 0 < n < 2**53)
 
 
-def check_platform(tools):
-    require(set(tools) == {"arch", "system", "rust", "coverage", "llvm", "sweep", "just", "python"})
+def check_platform(tools, stable):
+    require(set(tools) == {"arch", "system", "rust", "rust_commit", "coverage", "llvm", "sweep", "just", "python"})
     require(tools["arch"] == "arm64" and tools["coverage"] == "1.99.1")
     require(tools["llvm"] == "0.9.1" and tools["sweep"] == "0.8.0")
     for field in ("system", "rust", "just", "python"):
         require(re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", tools[field]))
     require(tools["system"].split(".")[0] == "27")
-    require(tools["rust"] == "1.100.1" and tools["python"].startswith("3.14."))
+    check_compiler(tools, stable)
+    require(tools["python"].startswith("3.14."))
     require(tools["just"] == "1.59.0")
 
 
@@ -87,13 +89,13 @@ def check_measurements(details):
     valid_hash(details["inventory"])
 
 
-def check_data(data, expected, now):
+def check_data(data, expected, now, stable):
     require(set(data) == {"target", "tools", "start", "end", "results", "measured"})
     require(canonical(data["target"]) == canonical(expected))
     positive(data["start"])
     positive(data["end"])
     require(now - DAY <= data["start"] < data["end"] <= now)
-    check_platform(data["tools"])
+    check_platform(data["tools"], stable)
     check_run(data["results"])
     check_measurements(data["measured"])
     total = sum(item["elapsed_ms"] for item in data["results"])
@@ -113,27 +115,27 @@ def report(data):
     return MARK + header + "\n\n<details><summary>照合用の記録</summary>\n\n```json\n" + canonical(data) + "\n```\n</details>"
 
 
-def read_comment(c, expected, now):
+def read_comment(c, expected, now, stable):
     require(owner(c) and c["created_at"] == c["updated_at"])
     posted = int(datetime.strptime(c["created_at"], "%Y-%m-%dT%H:%M:%S%z").timestamp())
     require(now - DAY <= posted <= now and c["body"].startswith(MARK))
     _, start, payload = c["body"].partition("\n```json\n")
     require(start)
     data = json.loads(payload.partition("\n```")[0])
-    check_data(data, expected, now)
+    check_data(data, expected, now, stable)
     require(c["body"] == report(data))
     require(data["end"] <= posted)
     positive(c["id"])
     return data
 
 
-def choose(comments, expected, now):
+def choose(comments, expected, now, stable):
     accepted = []
     for c in comments:
         if not isinstance(c, dict) or not owner(c) or not str(c.get("body")).startswith(MARK):
             continue
         try:
-            data = read_comment(c, expected, now)
+            data = read_comment(c, expected, now, stable)
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
             continue
         accepted.append((c, data))

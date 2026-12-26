@@ -8,6 +8,7 @@ from plan import steps
 from receipt import MARK, DAY, choose, digest, report
 
 NOW = 1800000000
+STABLE = ("1.101.0", "a"*40)
 TARGET = {"repo": REPO, "pr": 22, "base": "a"*40, "head": "b"*40, "tree": "c"*40,
           "inputs": {"Cargo.lock": digest(b"lock")}, "plan": digest(b"steps")}
 
@@ -18,7 +19,7 @@ def example():
         "target": deepcopy(TARGET),
         "start": NOW-1300, "end": NOW-12,
         "tools": dict(arch="arm64", system="27.2", python="3.14.3", just="1.59.0",
-                      rust="1.100.1", coverage="1.99.1", llvm="0.9.1", sweep="0.8.0"),
+                      rust=STABLE[0], rust_commit=STABLE[1], coverage="1.99.1", llvm="0.9.1", sweep="0.8.0"),
         "results": [dict(phase=name, exit=0, elapsed_ms=13, sha256=digest(name.encode())) for name, _ in steps()],
         "measured": dict(workspace=totals.copy(), harness=dict(totals, passed=58, ignored=0), coverage=totals.copy(),
                          inventory=digest(b"test"), frames=[digest(str(i).encode()) for i in range(13)],
@@ -35,8 +36,19 @@ def comment(value=None):
 class TestReceipt(unittest.TestCase):
     def test_one_unedited_result(self):
         c = comment()
-        self.assertEqual(choose([{"body": "discussion"}, c], TARGET, NOW), (c, example()))
-        self.assertEqual(choose([comment(example() | {"start": NOW-DAY})], TARGET, NOW)[0]["id"], 123)
+        self.assertEqual(choose([{"body": "discussion"}, c], TARGET, NOW, STABLE), (c, example()))
+        self.assertEqual(choose([comment(example() | {"start": NOW-DAY})], TARGET, NOW, STABLE)[0]["id"], 123)
+
+    def test_channel_rollover_accepts_only_the_matching_build(self):
+        for stable in (("1.100.1", "b"*40), STABLE, ("1.101.1", "c"*40), ("1.102.0", "d"*40)):
+            with self.subTest(release=stable[0]):
+                data = example()
+                data["tools"].update(rust=stable[0], rust_commit=stable[1])
+                self.assertEqual(choose([comment(data)], TARGET, NOW, stable)[1], data)
+                with self.assertRaises(ValueError):
+                    choose([comment(data)], TARGET, NOW, (stable[0], "f"*40))
+                with self.assertRaises(ValueError):
+                    choose([comment(data)], TARGET, NOW, ("1.90.0", stable[1]))
 
     def test_fallback_on_bad_metadata(self):
         c = comment()
@@ -48,14 +60,14 @@ class TestReceipt(unittest.TestCase):
                         [dict(c,body=c["body"].replace('"start":', '"start":1,"start":'))],
                         [dict(c,body=MARK+'{"a":0,"a":1}')]):
             with self.assertRaises(ValueError):
-                choose(variant, TARGET, NOW)
+                choose(variant, TARGET, NOW, STABLE)
 
     def test_target_fields_are_bound(self):
         for name in TARGET:
             changed = example()
             changed["target"][name] = "changed"
             with self.subTest(name=name), self.assertRaises(ValueError):
-                choose([comment(changed)], TARGET, NOW)
+                choose([comment(changed)], TARGET, NOW, STABLE)
 
     def test_changed_execution(self):
         for mutate in (
@@ -76,18 +88,21 @@ class TestReceipt(unittest.TestCase):
             lambda p: p["measured"]["coverage"].update(passed=2660),
             lambda p: p["tools"].update(system="26.7"),
             lambda p: p["tools"].update(rust="1.99.1"),
+            lambda p: p["tools"].update(rust="1.100.1"),
+            lambda p: p["tools"].update(rust="1.101.1"),
+            lambda p: p["tools"].pop("rust_commit"),
             lambda p: p["tools"].update(just="1.1.0"),
         ):
             data = example()
             mutate(data)
             with self.assertRaises(ValueError):
-                choose([comment(data)], TARGET, NOW)
+                choose([comment(data)], TARGET, NOW, STABLE)
 
     def test_stale_comment_and_replayed_id(self):
         with self.assertRaises(ValueError):
-            choose([comment()], TARGET, NOW + DAY)
+            choose([comment()], TARGET, NOW + DAY, STABLE)
         with self.assertRaises(ValueError):
-            choose([comment(), {"id": 123}], TARGET, NOW)
+            choose([comment(), {"id": 123}], TARGET, NOW, STABLE)
 
 
 if __name__ == "__main__":
