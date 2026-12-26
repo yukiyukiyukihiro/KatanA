@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -106,7 +107,12 @@ def validate(metadata: dict[str, Any]) -> list[str]:
                          if package.get("name") == "katana-render-runtime"}
     if len(renderer_versions) != 1:
         errors.append("release graph must resolve exactly one renderer version")
-    split_renderer = renderer_versions == {"0.4.27"}
+    version = next(iter(renderer_versions), None)
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        errors.append("release graph requires a stable renderer version")
+        return errors
+    # KRR 0.4.27 以降は katana-js-runtime が V8 を同梱する。
+    split_renderer = tuple(map(int, version.split("."))) >= (0, 4, 27)
     private_v8 = split_renderer or renderer_versions in ({"0.4.25"}, {"0.4.26"})
     expected_v8_count = 0 if private_v8 else 1
     if len(v8_packages) != expected_v8_count:

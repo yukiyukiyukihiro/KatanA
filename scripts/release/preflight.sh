@@ -84,6 +84,7 @@ success "Multi-format document ownership and packaging contract is enforced."
 # 6. Published renderer dependency graph
 info "6/14 Verifying published renderer dependency graph..."
 python3 scripts/release/test-render-dependency-contract.py
+python3 -B scripts/release/test_split_renderer.py
 python3 scripts/release/check-render-dependency-contract.py
 success "Renderer dependencies are registry-published, exact, and use one V8 runtime."
 

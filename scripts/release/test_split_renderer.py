@@ -17,8 +17,8 @@ class SplitRenderer(unittest.TestCase):
         self.base = Path(scratch.name)
         self.graph = fixtures.valid_metadata()
         packages = self.graph["packages"]
-        packages[0]["dependencies"][0]["req"] = "=0.4.27"
-        packages[3] = fixtures.package("katana-render-runtime", "0.4.27")
+        packages[0]["dependencies"][0]["req"] = "=0.4.28"
+        packages[3] = fixtures.package("katana-render-runtime", "0.4.28")
         self.engine = fixtures.package("katana-js-runtime", "0.1.2")
         self.engine["manifest_path"] = str(self.base / "Cargo.toml")
         packages[4] = self.engine
@@ -35,9 +35,28 @@ class SplitRenderer(unittest.TestCase):
         (self.vendor / "build.rs").unlink()
         self.assertIn("renderer private V8 source is missing", fixtures.MODULE.validate(self.graph))
 
+    def test_split_renderer_cannot_revert_to_external_v8_on_a_patch_update(self):
+        packages = self.graph["packages"]
+        for version in ("0.4.27", "0.4.28", "0.4.29"):
+            with self.subTest(version=version):
+                packages[0]["dependencies"][0]["req"] = "=" + version
+                packages[3] = fixtures.package("katana-render-runtime", version)
+                self.edges[0]["id"] = packages[3]["id"]
+                packages[4] = self.engine
+                self.assertEqual([], fixtures.MODULE.validate(self.graph))
+                packages[4] = fixtures.package("v8", "152.2.0")
+                errors = fixtures.MODULE.validate(self.graph)
+                self.assertIn("split renderer must resolve one published JavaScript runtime", errors)
+                self.assertTrue(any("exactly 0 v8" in error for error in errors))
+
     def test_rejects_unrelated_runtime(self):
         self.edges[1]["dependencies"].clear()
         self.assertTrue(fixtures.MODULE.validate(self.graph))
+
+    def test_rejects_unexpected_renderer_versions(self):
+        for version in (None, "0.4.28-beta", "0.4", "0.4.28x"):
+            self.graph["packages"][3]["version"] = version
+            self.assertIn("release graph requires a stable renderer version", fixtures.MODULE.validate(self.graph))
 
     def test_rejects_multiple_runtimes_or_external_v8(self):
         for name in ("katana-js-runtime", "v8"):
