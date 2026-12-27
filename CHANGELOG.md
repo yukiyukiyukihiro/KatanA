@@ -2,6 +2,12 @@
 
 All notable changes to KatanA Desktop. This file records the changes to KatanA Desktop.
 
+## [0.22.54] - 2026-12-27 19:18:00 (UTC)
+
+### 🐛 Bug Fixes
+
+- Fix a Linux desktop communication issue that could interrupt screen reader support and prevent KatanA from detecting the system color scheme.
+
 ## [0.22.53] - 2026-12-26 18:55:52 (UTC)
 
 ### 🐛 Bug Fixes
