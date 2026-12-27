@@ -3,7 +3,7 @@ use eframe::egui::{self, Vec2};
 use katana_document_viewer::browser_session::HtmlBrowserInput;
 
 #[path = "image_html_surface_scroll.rs"]
-mod scroll;
+pub(super) mod scroll;
 
 impl HtmlBrowserSurface {
     pub(super) fn forward_input(
@@ -134,11 +134,8 @@ impl HtmlBrowserSurface {
     }
 
     fn forward_scroll(&mut self, ui: &egui::Ui, rect: egui::Rect, response: &egui::Response) {
-        if !response.hovered() {
-            return;
-        }
-
-        let delta = ui.input_mut(scroll::take_browser_scroll);
+        let hovered = response.hovered();
+        let delta = ui.input_mut(|state| self.scroll_gesture.take_browser_scroll(state, hovered));
         if delta == Vec2::ZERO {
             return;
         }

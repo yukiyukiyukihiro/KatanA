@@ -3,6 +3,9 @@ use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase};
 use katana_document_viewer::browser_session::{HtmlBrowserSource, HtmlBrowserViewport};
 use std::time::{Duration, Instant};
 
+#[path = "image_html_scroll_gesture_tests.rs"]
+mod gesture;
+
 const SCREEN: egui::Vec2 = egui::vec2(320.0, 240.0);
 const RETINA_WIDTH: u32 = 640;
 const RETINA_HEIGHT: u32 = 480;
@@ -150,7 +153,8 @@ fn trackpad_scroll_keeps_horizontal_motion_and_leaves_ordinary_wheels_to_egui() 
         let mut output = ctx.run_ui(input, |ui| {
             ui.input_mut(|state| {
                 let smoothed = state.smooth_scroll_delta;
-                let delta = super::scroll::take_browser_scroll(state);
+                let delta =
+                    super::scroll::ScrollGesture::default().take_browser_scroll(state, true);
                 assert_eq!(delta.x, smoothed.x);
                 let expected = if source == MouseWheelSource::Wheel {
                     smoothed.y

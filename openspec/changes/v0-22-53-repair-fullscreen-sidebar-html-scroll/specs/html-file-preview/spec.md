@@ -9,6 +9,12 @@ The HTML preview SHALL forward vertical movement over the document once at the d
 - **WHEN** a vertical trackpad movement and its end arrive together during a browser update
 - **THEN** the next browser input includes the actual movement and the host does not add it again on later frames
 
+#### Scenario: Release Shift before lifting the fingers
+
+- **WHEN** the user releases Shift during a horizontal trackpad gesture
+- **THEN** horizontal input continues without vertical movement until the gesture ends
+- **AND** the next unmodified gesture scrolls vertically again
+
 #### Scenario: Input targets another surface
 
 - **WHEN** the pointer is outside the HTML surface or the user requests zoom
