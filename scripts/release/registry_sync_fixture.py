@@ -27,7 +27,7 @@ class RegistrySyncFixture(unittest.TestCase):
         self.script.write_bytes(SCRIPT.read_bytes())
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        for filename in ("winget_submission.py", "sync-winget.sh"):
+        for filename in ("winget_submission.py", "sync-winget.sh", "winget_manifest_urls.py"):
             self.script.with_name(filename).write_bytes(SCRIPT.with_name(filename).read_bytes())
         self._write_command("gh", "#!/usr/bin/env python3\n" + SCRIPT.with_name("winget_read_fixture.py").read_text())
         self.summary = self.root / "step-summary.md"
@@ -45,10 +45,44 @@ class RegistrySyncFixture(unittest.TestCase):
             "if args[0] == 'list' and mode == 'lookup-failure':\n"
             " print('simulated lookup failure', file=sys.stderr)\n"
             " sys.exit(17)\n"
-            "if args[0] == 'update' and mode == 'create-ref-failure':\n"
-            " print(os.environ.get('WINGET_GH_TOKEN'), file=sys.stderr)\n"
-            " print('HiroyukiFuruno does not have the correct permissions to execute `CreateRef`', file=sys.stderr)\n"
-            " sys.exit(1)\n",
+            "if args[0] == 'update':\n"
+            " assert '--exit' in args and '--submit' not in args\n"
+            " if mode == 'generation-failure': sys.exit(17)\n"
+            " if mode == 'missing-manifest': sys.exit(0)\n"
+            " directory = pathlib.Path(args[args.index('--output') + 1]) / 'manifest-set'\n"
+            " directory.mkdir()\n"
+            " package_id = args[1]\n"
+            " version = args[args.index('--version') + 1]\n"
+            " base = f'PackageIdentifier: {package_id}\\r\\nPackageVersion: {version}\\r\\n'\n"
+            " installer_url = args[args.index('--urls') + 1]\n"
+            " old = 'https://github.com/HiroyukiFuruno'\n"
+            " for suffix, manifest_type in [('', 'version'), ('.installer', 'installer'), ('.locale.en-US', 'defaultLocale')]:\n"
+            "  content = base + f'ManifestType: {manifest_type}\\r\\n'\n"
+            "  if suffix == '.installer': content += f'InstallerUrl: {installer_url}\\r\\nInstallerSha256: test-digest\\r\\n'\n"
+            "  if suffix == '.locale.en-US':\n"
+            "   content += 'PackageLocale: en-US\\r\\n'\n"
+            "   content += f'PublisherUrl: {old}\\r\\nPublisherSupportUrl: {old}/KatanA/issues\\r\\n'\n"
+            "   content += f'PackageUrl: {old}/KatanA\\r\\nLicenseUrl: {old}/KatanA/blob/HEAD/LICENSE\\r\\n'\n"
+            "   content += 'Description: keep this text\\r\\n'\n"
+            "   if mode == 'duplicate-url': content += f'PublisherUrl: {old}\\r\\n'\n"
+            "  (directory / f'{package_id}{suffix}.yaml').write_bytes(content.encode())\n"
+            "if args[0] == 'submit':\n"
+            " if mode == 'create-ref-failure':\n"
+            "  print(os.environ.get('WINGET_GH_TOKEN'), file=sys.stderr)\n"
+            "  print('HiroyukiFuruno does not have the correct permissions to execute `CreateRef`', file=sys.stderr)\n"
+            "  sys.exit(1)\n"
+            " if mode == 'unconfirmed': sys.exit(0)\n"
+            " directory = pathlib.Path(args[1]) / 'manifest-set'\n"
+            " locale = next(directory.glob('*.locale.en-US.yaml')).read_bytes()\n"
+            " owner = b'https://github.com/yukiyukiyukihiro'\n"
+            " for key, tail in [(b'PublisherUrl', b''), (b'PublisherSupportUrl', b'/KatanA/issues'), (b'PackageUrl', b'/KatanA'), (b'LicenseUrl', b'/KatanA/blob/HEAD/LICENSE')]:\n"
+            "  assert key + b': ' + owner + tail + b'\\r\\n' in locale\n"
+            " assert b'PackageIdentifier: HiroyukiFuruno.katana-desktop\\r\\n' in locale\n"
+            " assert b'Description: keep this text\\r\\n' in locale\n"
+            " installer = next(directory.glob('*.installer.yaml')).read_bytes()\n"
+            " assert b'InstallerSha256: test-digest\\r\\n' in installer\n"
+            " assert b'InstallerUrl: ' + owner + b'/KatanA/releases/download/v0.22.43/KatanA-windows-x86_64.msi' in installer\n"
+            " print('Successfully created microsoft/winget-pkgs#12345')\n",
         )
         self._write_command(
             "update-homebrew.sh",
@@ -84,6 +118,7 @@ class RegistrySyncFixture(unittest.TestCase):
                 "GITHUB_STEP_SUMMARY": str(self.summary),
                 "KOMAC_LOG": str(self.command_log),
                 "KOMAC_MODE": komac_mode,
+                "KATANA_SCRATCH_DIR": str(self.root),
                 "HOMEBREW_HELPER_STATUS": homebrew_status,
             }
         )
