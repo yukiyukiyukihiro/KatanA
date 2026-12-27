@@ -1,17 +1,11 @@
-/* WHY: OS-level theme detection.
-
-Detects whether the operating system is running in dark mode.
-Currently only macOS is supported.  Other platforms return `None`. */
+//! OS の配色指定を取得し、指定なし・取得不能の場合はアプリの既定値に委ねる。
 
 pub use types::OsThemeOps;
 
 mod types;
 pub use types::OsThemeManager;
 impl OsThemeOps {
-    /* WHY: Returns `Some(true)` if the OS is in dark mode, `Some(false)` for light mode,
-    and `None` if the platform does not provide theme information.
-
-    Detection uses the `NSApp.effectiveAppearance` API on macOS (Objective-C runtime). */
+    /// ダークは true、ライトは false。指定がない場合や取得できない場合は None を返す。
     pub fn is_dark_mode() -> Option<bool> {
         detect_dark_mode_impl()
     }
@@ -53,12 +47,34 @@ fn detect_dark_mode_impl() -> Option<bool> {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn detect_dark_mode_impl() -> Option<bool> {
-    /* WHY: Use `dark-light` crate to detect system theme on Linux and other platforms.
-    Returns `None` if the platform lacks dark mode detection capabilities or fails. */
-    match dark_light::detect() {
-        Ok(dark_light::Mode::Dark) => Some(true),
-        Ok(dark_light::Mode::Light) => Some(false),
-        Ok(dark_light::Mode::Unspecified) | Err(_) => None,
+    /* WHY: Linux/BSD の標準ポータルを使い、外部プロセスを起動せずに検出する。 */
+    portal_theme().ok().flatten()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn portal_theme() -> zbus::Result<Option<bool>> {
+    pollster::block_on(async {
+        let connection = zbus::Connection::session().await?;
+        let proxy = zbus::Proxy::new(
+            &connection,
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings",
+        )
+        .await?;
+        let value: zbus::OwnedVariant = proxy
+            .call("ReadOne", &("org.freedesktop.appearance", "color-scheme"))
+            .await?;
+        Ok(color_scheme_to_dark_mode(u32::try_from(value)?))
+    })
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn color_scheme_to_dark_mode(value: u32) -> Option<bool> {
+    match value {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
     }
 }
 
@@ -83,5 +99,19 @@ mod tests {
         let result = OsThemeOps::is_dark_mode();
         /* WHY: Any value is acceptable (Some(true), Some(false), or None depending on CI environment and platform support). */
         let _ = result;
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[test]
+    fn maps_portal_color_scheme_values() {
+        assert_eq!(color_scheme_to_dark_mode(1), Some(true));
+        assert_eq!(color_scheme_to_dark_mode(2), Some(false));
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[test]
+    fn ignores_unknown_portal_color_scheme_values() {
+        assert_eq!(color_scheme_to_dark_mode(0), None);
+        assert_eq!(color_scheme_to_dark_mode(3), None);
     }
 }
