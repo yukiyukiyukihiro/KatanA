@@ -33,7 +33,7 @@ opt-level = 2
 opt-level = 2
 
 [workspace.package]
-version = "0.22.53"
+version = "0.22.54"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/yukiyukiyukihiro/KatanA"
@@ -52,11 +52,11 @@ egui_commonmark_backend = { path = "vendor/egui_commonmark_upstream/egui_commonm
 
 # Markdown
 comrak = { version = "1.4", default-features = false, features = ["shortcodes"] }
-katana-document-viewer = "=0.5.19"
+katana-document-viewer = "=0.5.21"
 katana-render-runtime = "=0.4.28"
 katana-markdown-model = "0.2.6"
 katana-ast-lint = "0.7.0"
-katana-markdown-linter = "0.20.6"
+katana-markdown-linter = "0.20.7"
 
 # Serialization / config
 serde = { version = "1", features = ["derive"] }
@@ -75,7 +75,7 @@ ureq = { version = "3.6", features = ["json"] }
 semver = "1.0"
 zip = "9.10"
 tar = "0.4.47"
-flate2 = "1.1.11"
+flate2 = "1.2.0"
 
 # Testing
 tempfile = "3"
@@ -95,6 +95,7 @@ notify = "9.0.1"
 url = "2.5"
 
 [patch.crates-io]
+accesskit_unix = { path = "vendor/katana-linux-accessibility" }
 egui_commonmark = { path = "vendor/egui_commonmark_upstream/egui_commonmark" }
 egui_commonmark_backend = { path = "vendor/egui_commonmark_upstream/egui_commonmark_backend" }
 egui-winit = { path = "vendor/egui-winit" }
