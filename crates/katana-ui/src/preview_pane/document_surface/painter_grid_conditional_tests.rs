@@ -24,8 +24,8 @@ fn conditional_styles_cover_bars_icons_ratings_and_hidden_values() {
 fn assert_conditional_cells(ui: &egui::Ui) {
     let painter = ui.painter();
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CELL_WIDTH, CELL_HEIGHT));
-    assert_bar_cells(ui, &painter, rect);
-    assert_icon_cells(ui, &painter, rect);
+    assert_bar_cells(ui, painter, rect);
+    assert_icon_cells(ui, painter, rect);
 }
 
 fn assert_bar_cells(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect) {

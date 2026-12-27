@@ -58,6 +58,7 @@ pub(crate) struct HtmlBrowserSurface {
     viewport: Option<HtmlBrowserViewport>,
     last_pointer_position: Option<Pos2>,
     primary_pointer_pressed: bool,
+    scroll_gesture: input::scroll::ScrollGesture,
     focused: bool,
     pointer_over: bool,
     last_display_rect: Option<egui::Rect>,

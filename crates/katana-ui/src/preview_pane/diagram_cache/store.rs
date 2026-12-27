@@ -71,8 +71,13 @@ impl DiagramRenderCacheCoordinator {
         source: &str,
         result: &DiagramResult,
     ) {
-        let DiagramResult::Ok(html) = result else {
-            return;
+        let html = match result {
+            DiagramResult::Ok(html) => html,
+            DiagramResult::Err { error, .. } => {
+                tracing::debug!(%error,"Skipping failed diagram render");
+                return;
+            }
+            _ => return,
         };
         let Some(svg) = extract_svg_payload(html) else {
             return;

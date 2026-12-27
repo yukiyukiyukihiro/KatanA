@@ -4,7 +4,7 @@ impl LocalImageLoader {
     pub(crate) fn poll(&self, frame: u64) -> bool {
         self.advance_active_frame(frame);
         let mut changed = self.poll_invalidations();
-        let Ok(rx) = self.inner.result_rx.lock() else {
+        let Some(rx) = self.inner.access(&self.inner.result_rx) else {
             return false;
         };
         while let Ok(result) = rx.try_recv() {

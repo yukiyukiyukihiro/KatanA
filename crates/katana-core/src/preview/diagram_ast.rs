@@ -106,6 +106,23 @@ mod tests {
     }
 
     #[test]
+    fn diagram_after_numbered_and_multibyte_task_items_survives_model_parsing() {
+        for prefix in [
+            "1. [x]",
+            "1. [ ]\u{65e5}\u{672c}\u{8a9e}",
+            "1. parent\n   2. [x]\u{6e08}",
+            "> 1234567890. text",
+        ] {
+            let source = format!("{prefix}\n\n```mermaid\ngraph TD;A-->B\n```\n");
+            let blocks = DiagramAstBlockExtractor::extract_with_kmm(&source)
+                .expect("model must parse the whole document");
+            assert_eq!(blocks.len(), 1, "{prefix:?}");
+            assert_eq!(blocks[0].kind, DiagramKind::Mermaid);
+            assert_eq!(blocks[0].source, "graph TD;A-->B");
+        }
+    }
+
+    #[test]
     fn extractor_ignores_empty_mermaid_block() {
         let blocks = DiagramAstBlockExtractor::extract("```mermaid\n\n```\n");
 

@@ -146,18 +146,8 @@ fn test_font_jitter_8_inline_code_cross_family() {
                 if let Some(egui::epaint::Primitive::Mesh(mesh)) =
                     primitives.first().map(|p| &p.primitive)
                 {
-                    for v in &mesh.vertices {
-                        if v.pos.x >= pg.logical_rect().min.x
-                            && v.pos.x <= pg.logical_rect().max.x
-                        {
-                            prop_min_y = prop_min_y.min(v.pos.y);
-                        }
-                        if v.pos.x >= mg.logical_rect().min.x
-                            && v.pos.x <= mg.logical_rect().max.x
-                        {
-                            mono_min_y = mono_min_y.min(v.pos.y);
-                        }
-                    }
+                    prop_min_y = prop_min_y.min(glyph_top(mesh,pg.logical_rect()));
+                    mono_min_y = mono_min_y.min(glyph_top(mesh,mg.logical_rect()));
                 }
             }
         });
@@ -177,4 +167,12 @@ fn test_font_jitter_8_inline_code_cross_family() {
         mono_min_y,
         diff
     );
+}
+
+fn glyph_top(mesh: &egui::epaint::Mesh, bounds: egui::Rect) -> f32 {
+    mesh.vertices
+        .iter()
+        .filter(|v| (bounds.min.x..=bounds.max.x).contains(&v.pos.x))
+        .map(|v| v.pos.y)
+        .fold(f32::INFINITY, f32::min)
 }

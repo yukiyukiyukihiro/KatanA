@@ -36,6 +36,22 @@ fn remove_cache_file_warns_on_non_not_found_error() {
 }
 
 #[test]
+fn read_cached_file_ignores_malformed_metadata() {
+    let tmp = TempDir::new().expect("tempdir");
+    let body = tmp.path().join("malformed.bin");
+    let meta = tmp.path().join("malformed.json");
+    std::fs::write(&body, b"cached bytes").expect("write body");
+    std::fs::write(&meta, b"not json metadata").expect("write malformed metadata");
+
+    let loaded = HttpCacheDiskOps::read_cached_file(&body, &meta);
+
+    assert!(
+        loaded.is_none(),
+        "malformed metadata must not produce a cache hit"
+    );
+}
+
+#[test]
 fn forget_all_warns_on_non_not_found_io_error() {
     let tmp = TempDir::new().expect("tempdir");
     let file_as_dir = tmp.path().join("not_a_dir");
@@ -110,4 +126,15 @@ fn forget_all_warns_on_failed_subdir_deletion() {
     #[allow(clippy::permissions_set_readonly_false)]
     perms.set_readonly(false);
     std::fs::set_permissions(tmp.path(), perms).expect("chmod restore");
+}
+
+#[test]
+fn http_cleanup_continues_after_an_unreadable_entry() {
+    let tmp = TempDir::new().expect("cache root");
+    let body = tmp.path().join("cached.bin");
+    std::fs::write(&body, b"bytes").expect("cache body");
+    let missing = std::fs::read_dir(tmp.path().join("missing")).expect_err("missing directory");
+    let remaining = std::fs::read_dir(tmp.path()).expect("cache root");
+    HttpCacheDiskOps::remove_entries(std::iter::once(Err(missing)).chain(remaining));
+    assert!(!body.exists());
 }

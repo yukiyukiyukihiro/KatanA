@@ -5,9 +5,7 @@ use std::sync::atomic::Ordering;
 impl LocalImageLoader {
     pub(crate) fn path_revision(&self, path: &Path) -> u64 {
         self.inner
-            .path_revisions
-            .lock()
-            .ok()
+            .access(&self.inner.path_revisions)
             .and_then(|revisions| revisions.get(path).copied())
             .unwrap_or(0)
     }
@@ -18,9 +16,7 @@ impl LocalImageLoader {
 
     pub(super) fn watch_error(&self, path: &Path) -> Option<String> {
         self.inner
-            .watch_errors
-            .lock()
-            .ok()
+            .access(&self.inner.watch_errors)
             .and_then(|errors| errors.get(path).map(|failure| failure.error.clone()))
     }
 }

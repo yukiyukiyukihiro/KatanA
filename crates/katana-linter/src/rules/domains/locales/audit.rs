@@ -46,10 +46,14 @@ impl LocaleAuditOps {
     /// `section.key` or just the leaf name (e.g. `key`).
     pub fn lint_unused_keys(workspace_root: &Path, locale_dir: &Path) -> Vec<crate::Violation> {
         let en_path = locale_dir.join("en.json");
-        let Some(leaf_keys) = Self::locale_values(&en_path) else {
-            return vec![];
+        let leaf_keys = match Self::locale_values(&en_path) {
+            Ok(values) => values,
+            Err(errors) => return errors,
         };
-        let source_corpus = Self::rust_source_corpus(workspace_root);
+        let source_corpus = match Self::rust_source_corpus(workspace_root) {
+            Ok(source_corpus) => source_corpus,
+            Err(error) => return vec![error],
+        };
 
         leaf_keys
             .keys()
@@ -72,8 +76,9 @@ impl LocaleAuditOps {
     /// keys belonging to *different* top-level sections. This pattern suggests the string
     /// should live in `common` rather than being duplicated across sections.
     pub fn lint_duplicate_values_within_file(locale_file: &Path) -> Vec<crate::Violation> {
-        let Some(leaf_values) = Self::locale_values(locale_file) else {
-            return vec![];
+        let leaf_values = match Self::locale_values(locale_file) {
+            Ok(values) => values,
+            Err(errors) => return errors,
         };
 
         let common_values = Self::common_values(&leaf_values);
@@ -96,16 +101,18 @@ impl LocaleAuditOps {
             .collect()
     }
 
-    fn locale_values(locale_file: &Path) -> Option<BTreeMap<String, String>> {
+    fn locale_values(
+        locale_file: &Path,
+    ) -> Result<BTreeMap<String, String>, Vec<crate::Violation>> {
         use crate::utils::LinterJsonOps;
 
-        let json = LinterJsonOps::parse_json_file(locale_file).ok()?;
+        let json = LinterJsonOps::parse_json_file(locale_file)?;
         let mut values = BTreeMap::new();
         LinterJsonOps::collect_json_values(&json, None, &mut values);
-        Some(values)
+        Ok(values)
     }
 
-    fn rust_source_corpus(workspace_root: &Path) -> String {
+    fn rust_source_corpus(workspace_root: &Path) -> Result<String, crate::Violation> {
         use crate::utils::LinterFileOps;
 
         /* WHY: Collect all Rust source text once to avoid per-key file reads. */
@@ -113,9 +120,9 @@ impl LocaleAuditOps {
             LinterFileOps::collect_files_by_extension(&workspace_root.join("crates"), "rs");
         rust_files
             .iter()
-            .filter_map(|path| std::fs::read_to_string(path).ok())
-            .collect::<Vec<_>>()
-            .join("\n")
+            .map(|path| crate::utils::LinterSourceOps::read(path))
+            .collect::<Result<Vec<_>, _>>()
+            .map(|sources| sources.join("\n"))
     }
 
     fn key_is_referenced(key_path: &str, source_corpus: &str) -> bool {

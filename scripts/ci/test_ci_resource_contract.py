@@ -177,8 +177,10 @@ class CiResourceContractTest(CiBuildContract, unittest.TestCase):
 
 def load_tests(loader, tests, pattern):
     import docker_cache_contract
+    import platform_rust_contract
 
     tests.addTests(loader.loadTestsFromModule(docker_cache_contract))
+    tests.addTests(loader.loadTestsFromModule(platform_rust_contract))
     return tests
 
 

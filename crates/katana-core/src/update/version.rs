@@ -36,33 +36,43 @@ impl UpdateOps {
     }
 
     pub fn is_newer_version(current: &str, latest: &str) -> bool {
-        Self::compare_versions(current, latest) < 0
+        /* WHY: 履歴用のラベル付き見出しは配布版の更新候補にしない。 */
+        match (Self::version_parts(current), Self::version_parts(latest)) {
+            (Ok(installed), Ok(candidate)) => installed < candidate,
+            (Err(error), _) | (_, Err(error)) => {
+                tracing::warn!(%error, "Cannot compare invalid release numbers");
+                false
+            }
+        }
+    }
+
+    fn version_parts(version: &str) -> Result<Vec<u32>, std::num::ParseIntError> {
+        version
+            .strip_prefix('v')
+            .unwrap_or(version)
+            .split(['.', '-'])
+            .map(str::parse)
+            .collect()
+    }
+
+    fn history_key(version: &str) -> Result<(Vec<u32>, bool), std::num::ParseIntError> {
+        /* WHY: 旧版の履歴は同じ数値の後にラベル付きの項目を置き、ラベル名では順位を付けない。 */
+        let labeled = version.rsplit_once('-').filter(|(_, label)| {
+            label.starts_with(|c: char| c.is_ascii_alphabetic())
+                && label.chars().all(|c| c.is_ascii_alphanumeric())
+        });
+        let number = labeled.map_or(version, |(number, _)| number);
+        Ok((Self::version_parts(number)?, labeled.is_some()))
     }
 
     pub fn compare_versions(a: &str, b: &str) -> i8 {
-        let parse_parts = |version: &str| -> Vec<u32> {
-            version
-                .trim_start_matches('v')
-                .split(['.', '-'])
-                .filter(|part| !part.is_empty())
-                .map(|part| part.parse::<u32>().unwrap_or(0))
-                .collect()
-        };
-
-        let a_parts = parse_parts(a);
-        let b_parts = parse_parts(b);
-
-        for (va, vb) in a_parts.iter().zip(b_parts.iter()) {
-            if va != vb {
-                return if va > vb { 1 } else { -1 };
+        match (Self::history_key(a), Self::history_key(b)) {
+            (Ok(left), Ok(right)) => left.cmp(&right) as i8,
+            (Err(error), _) | (_, Err(error)) => {
+                tracing::warn!(%error, "Cannot compare invalid changelog versions");
+                0
             }
         }
-
-        if a_parts.len() != b_parts.len() {
-            return if a_parts.len() > b_parts.len() { 1 } else { -1 };
-        }
-
-        0
     }
 
     pub fn check_for_updates_simple(

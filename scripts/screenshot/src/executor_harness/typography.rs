@@ -1,42 +1,34 @@
-use super::document_frames::wait_for_document_surface_idle;
 use super::*;
+use serde_json::Value;
+
+const KIND: &str = "typography";
 
 impl Execution<'_> {
     pub(super) fn record_typography(
         &mut self,
         s: &crate::request::RecordTypographyStep,
     ) -> Result<()> {
-        ensure!(
-            !s.output_name.is_empty()
-                && Path::new(&s.output_name).components().count() == 1
-                && matches!(
-                    Path::new(&s.output_name).components().next(),
-                    Some(Component::Normal(_))
-                ),
-            "typography output_name must be a single file stem"
-        );
-        self.harness.run();
-        wait_for_document_surface_idle(
-            &mut self.harness,
-            self.recording.as_mut(),
-            DOCUMENT_SCREENSHOT_SETTLE_TIMEOUT_SECONDS,
-            "typography frame",
-        )?;
+        self.prepare_measurement(&s.output_name, KIND)?;
         self.harness
             .render()
             .map_err(|error| anyhow::anyhow!("typography render failed: {error}"))?;
-        let mut snapshot = katana_paint_metrics::capture(self.harness.output());
-        let texts = snapshot["text_shapes"]
-            .as_array()
-            .context("missing painted text shapes")?;
-        for required in &s.required_text {
-            ensure!(
-                texts.iter().any(|text| text["text"]
-                    .as_str()
-                    .is_some_and(|text| text.contains(required))),
-                "required typography text was not painted: {required:?}"
-            );
-        }
+        let mut snapshot = katana_paint_metrics::PaintMetrics::capture(self.harness.output());
+        validate_required_text(&snapshot, &s.required_text)?;
+        self.include_anchors(&mut snapshot)?;
+        self.include_accessibility(&mut snapshot, &s.required_text);
+        let measured = self.measure_viewport(KIND)?;
+        snapshot["preview_geometry"] = measured.snapshot();
+        self.save_measurement(
+            KIND,
+            &s.output_name,
+            &snapshot,
+            &measured,
+            &s.expected_content_viewport,
+            s.expected_scroll_y,
+        )
+    }
+
+    fn include_anchors(&self, snapshot: &mut Value) -> Result<()> {
         let anchors = self
             .harness
             .state()
@@ -60,42 +52,32 @@ impl Execution<'_> {
                 .size
         );
         snapshot["schema_version"] = serde_json::json!(1);
-        snapshot["accessibility_label_rects"] = serde_json::json!(s.required_text.iter().map(|label| {
+        Ok(())
+    }
+
+    fn include_accessibility(&self, snapshot: &mut Value, labels: &[String]) {
+        snapshot["accessibility_label_rects"] = serde_json::json!(labels.iter().map(|label| {
                     let rects = self.harness.query_all_by_label(label).map(|node| {
-                        // egui_kittest::Node::rect is already expressed in logical points.
+                        /* WHY: egui_kittest::Node::rectは既に論理ポイントで表現されている。 */
                         let rect = node.rect();
                         serde_json::json!({ "x": rect.left(), "y": rect.top(), "width": rect.width(), "height": rect.height() })
                     }).collect::<Vec<_>>();
                     serde_json::json!({ "label": label, "rects": rects })
                 }).collect::<Vec<_>>());
-        let (viewport, scroll_y, content_top_y) = self
-            .harness
-            .state()
-            .preview_geometry_for_test()
-            .context("typography requires rendered Markdown geometry")?;
-        snapshot["preview_geometry"] = serde_json::json!({
-            "viewport": { "x": viewport.left(), "y": viewport.top(), "width": viewport.width(), "height": viewport.height() },
-            "scroll_y": scroll_y,
-            "content_top_y": content_top_y
-        });
-        let path = self.output_dir.join(format!("{}.json", s.output_name));
-        std::fs::write(&path, serde_json::to_vec_pretty(&snapshot)?)
-            .with_context(|| format!("failed to write typography snapshot {}", path.display()))?;
-        println!("  typography snapshot: {}", path.display());
-        ensure!(
-            (viewport.width() - s.expected_content_viewport.width as f32).abs() <= 0.01
-                && (viewport.height() - s.expected_content_viewport.height as f32).abs() <= 0.01,
-            "typography content viewport mismatch: actual={:?}, expected={}x{}",
-            viewport.size(),
-            s.expected_content_viewport.width,
-            s.expected_content_viewport.height
-        );
-        ensure!(
-            (scroll_y - s.expected_scroll_y).abs() <= 0.01,
-            "typography scroll mismatch: actual={scroll_y}, expected={}",
-            s.expected_scroll_y
-        );
-
-        Ok(())
     }
+}
+
+fn validate_required_text(snapshot: &Value, labels: &[String]) -> Result<()> {
+    let texts = snapshot["text_shapes"]
+        .as_array()
+        .context("missing painted text shapes")?;
+    for required in labels {
+        ensure!(
+            texts.iter().any(|text| text["text"]
+                .as_str()
+                .is_some_and(|text| text.contains(required))),
+            "required typography text was not painted: {required:?}"
+        );
+    }
+    Ok(())
 }

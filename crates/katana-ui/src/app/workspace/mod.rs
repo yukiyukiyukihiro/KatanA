@@ -1,5 +1,4 @@
 #![allow(unused_imports)]
-#![allow(dead_code)]
 use crate::app::*;
 use crate::shell::*;
 use katana_platform::CacheFacade;
@@ -67,11 +66,6 @@ impl WorkspaceExtensionPolicy {
 
 pub(crate) trait WorkspaceOps {
     fn handle_open_explorer(&mut self, path: std::path::PathBuf);
-    fn finish_open_explorer(
-        &mut self,
-        path: std::path::PathBuf,
-        ws: katana_core::workspace::Workspace,
-    );
     fn handle_refresh_explorer(&mut self);
     fn poll_explorer_load(&mut self, ctx: &egui::Context);
     fn handle_remove_explorer(&mut self, path: String);
@@ -85,13 +79,6 @@ pub(crate) trait WorkspaceOps {
 impl WorkspaceOps for KatanaApp {
     fn handle_open_explorer(&mut self, path: std::path::PathBuf) {
         open::WorkspaceOpenHandlersOps::handle_open_explorer(self, path);
-    }
-    fn finish_open_explorer(
-        &mut self,
-        path: std::path::PathBuf,
-        ws: katana_core::workspace::Workspace,
-    ) {
-        open::WorkspaceOpenHandlersOps::finish_open_explorer(self, path, ws);
     }
     fn handle_refresh_explorer(&mut self) {
         poll::handle_refresh_explorer(self);

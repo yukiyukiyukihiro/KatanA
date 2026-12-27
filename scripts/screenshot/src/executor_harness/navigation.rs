@@ -2,20 +2,31 @@ use super::frame_progress::step_for_seconds;
 use super::input::click_at;
 use super::*;
 
+const BOUNDS_LEFT: usize = 0;
+const BOUNDS_TOP: usize = 1;
+const BOUNDS_RIGHT: usize = 2;
+const BOUNDS_BOTTOM: usize = 3;
+const BOUNDS_COMPONENTS: usize = 4;
+
+fn require_theme_settings(harness: &mut Harness<'_, KatanaApp>) -> Result<()> {
+    let app = harness.state_mut().app_state_mut();
+    ensure!(
+        app.layout.show_settings,
+        "theme preset selection requires settings window to be open"
+    );
+    ensure!(
+        app.config.active_settings_tab == SettingsTab::Theme,
+        "theme preset selection requires Settings > Theme to be active"
+    );
+    Ok(())
+}
+
 pub(super) fn select_theme_preset_in_settings(
     harness: &mut Harness<'_, KatanaApp>,
     recording: Option<&mut ActiveRecording>,
     preset: &str,
 ) -> Result<()> {
-    {
-        let app = harness.state_mut().app_state_mut();
-        if !app.layout.show_settings {
-            bail!("theme preset selection requires settings window to be open");
-        }
-        if app.config.active_settings_tab != SettingsTab::Theme {
-            bail!("theme preset selection requires Settings > Theme to be active");
-        }
-    }
+    require_theme_settings(harness)?;
     let theme_preset = match preset {
         "katana_dark" => ThemePreset::KatanaDark,
         "katana_light" => ThemePreset::KatanaLight,
@@ -31,9 +42,13 @@ pub(super) fn select_theme_preset_in_settings(
         };
         settings.theme.active_custom_theme = None;
         settings.theme.custom_color_overrides = None;
-        let _ = app.config.try_save_settings();
+        ensure!(
+            app.config.try_save_settings(),
+            "failed to save theme preset: {:?}",
+            app.config.settings_save_error
+        );
     }
-    step_for_seconds(harness, recording, 1.2)
+    step_for_seconds(harness, recording, NAVIGATION_SETTLE_SECONDS)
 }
 
 pub(super) fn navigate_slideshow(
@@ -63,15 +78,15 @@ pub(super) fn navigate_slideshow(
 pub(super) fn assert_node_bounds(
     rect: egui::Rect,
     viewport: egui::Rect,
-    bounds: [f32; 4],
+    bounds: [f32; BOUNDS_COMPONENTS],
 ) -> Result<()> {
     ensure!(
         bounds.iter().all(|value| value.is_finite()),
         "node bounds must be finite"
     );
     let region = egui::Rect::from_min_max(
-        egui::pos2(bounds[0], bounds[1]),
-        egui::pos2(bounds[2], bounds[3]),
+        egui::pos2(bounds[BOUNDS_LEFT], bounds[BOUNDS_TOP]),
+        egui::pos2(bounds[BOUNDS_RIGHT], bounds[BOUNDS_BOTTOM]),
     );
     ensure!(
         region.is_positive() && viewport.contains_rect(region),
@@ -106,7 +121,7 @@ pub(super) fn click_node<State>(
             visible_rects.len()
         );
     };
-    // Node::rect uses logical coordinates, so reapplying the scale would shift the click target.
+    /* WHY: Node::rectは論理座標のため、scaleの再適用でクリック位置がずれる。 */
     let logical_pos = logical_rect.center();
     println!("  click accessibility node {label:?}: {logical_rect:?} -> {logical_pos:?}");
     click_at(harness, logical_pos, button);

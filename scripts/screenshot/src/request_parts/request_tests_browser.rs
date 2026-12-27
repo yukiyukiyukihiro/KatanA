@@ -1,8 +1,8 @@
-    #[test]
-    fn browser_input_burst_action_requires_explicit_count_and_timeout()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let request = serde_json::from_str::<Request>(
-            r#"{
+#[test]
+fn browser_input_burst_action_requires_explicit_count_and_timeout()
+-> Result<(), Box<dyn std::error::Error>> {
+    let request = serde_json::from_str::<Request>(
+        r#"{
                 "schema_version": "1",
                 "name": "browser-input-burst",
                 "steps": [{
@@ -15,135 +15,114 @@
                     }
                 }]
             }"#,
-        )?;
+    )?;
 
-        assert!(matches!(
-            &request.steps[0],
-            Step::Action(action)
-                if action.action == UiAction::BurstHtmlInput {
-                    count: 4_097,
-                    timeout_seconds: 10.0
-                }
-        ));
-        Ok(())
+    assert!(matches!(
+        &request.steps[0],
+        Step::Action(action)
+            if action.action == UiAction::BurstHtmlInput {
+                count: 4_097,
+                timeout_seconds: 10.0
+            }
+    ));
+    Ok(())
+}
+
+#[test]
+fn document_evidence_steps_deserialize_frame_contract_and_navigation()
+-> Result<(), Box<dyn std::error::Error>> {
+    let request = serde_json::from_str::<Request>(include_str!("fixtures/document-evidence.json"))?;
+
+    assert!(matches!(
+        &request.steps[0],
+        Step::OpenFile(step)
+            if step.wait_for_document_frame
+                && step.expected_document_format.as_deref() == Some("xlsx")
+                && step.expected_document_item_count == Some(2)
+                && step.expected_document_node_kind.as_deref() == Some("Grid")
+    ));
+    assert!(matches!(
+        &request.steps[1],
+        Step::Action(action)
+            if action.action == UiAction::DocumentNext {
+                timeout_seconds: 10.0
+            }
+    ));
+    assert_document_open_action(&request);
+    assert_document_error_actions(&request);
+    Ok(())
+}
+
+fn assert_document_open_action(request: &Request) {
+    assert!(matches!(
+        &request.steps[2],
+        Step::Action(action)
+            if matches!(
+                &action.action,
+                UiAction::OpenFixtureDocumentUrl {
+                    path,
+                    expected_document_format,
+                    expected_document_item_count: 13,
+                    expected_document_node_kind,
+                    ..
+                } if path == "/documents/representative.pdf"
+                    && expected_document_format == "pdf"
+                    && expected_document_node_kind == "Page"
+            )
+    ));
+}
+
+fn assert_document_error_actions(request: &Request) {
+    assert!(matches!(
+        &request.steps[3],
+        Step::Action(action)
+            if matches!(
+                &action.action,
+                UiAction::OpenFixtureDocumentErrorUrl {
+                    path,
+                    expected_error_contains,
+                    ..
+                } if path == "/documents/engine-failure.pdf"
+                    && expected_error_contains == "Layer: KDV worker"
+            )
+    ));
+    assert!(matches!(
+        &request.steps[4],
+        Step::Action(action)
+            if matches!(
+                &action.action,
+                UiAction::OpenFixtureUrl {
+                    path,
+                    expected_error_contains: Some(expected),
+                    ..
+                } if path == "/oversized.pdf"
+                    && expected == "limit is 268435456 bytes"
+            )
+    ));
+}
+
+#[test]
+fn html_open_waits_for_paint_unless_the_request_selects_another_contract() {
+    for (request, expected) in [
+        (r#"{"file_name":"a/index.HTML","wait_seconds":8}"#, true),
+        (r#"{"file_name":"index.htm"}"#, true),
+        (
+            r#"{"file_name":"index.html","wait_for_html_frame":false}"#,
+            false,
+        ),
+        (r#"{"file_name":"index.html","wait_seconds":0}"#, false),
+        (
+            r#"{"file_name":"index.html","wait_for_document_frame":true}"#,
+            false,
+        ),
+        (
+            r#"{"file_name":"index.htm","wait_for_local_image_texture":true}"#,
+            false,
+        ),
+        (r#"{"file_name":"index.html.md"}"#, false),
+        (r#"{"file_name":"index","wait_for_html_frame":true}"#, true),
+    ] {
+        let step: super::OpenFileStep = serde_json::from_str(request).unwrap();
+        assert_eq!(step.needs_html_frame(), expected, "{request}");
     }
-
-    #[test]
-    fn document_evidence_steps_deserialize_frame_contract_and_navigation()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let request = serde_json::from_str::<Request>(
-            r#"{
-                "schema_version": "1",
-                "name": "document-evidence",
-                "steps": [
-                    {
-                        "type": "open_file",
-                        "file_name": "representative.xlsx",
-                        "wait_seconds": 30.0,
-                        "wait_for_document_frame": true,
-                        "max_first_frame_seconds": 10.0,
-                        "expected_document_format": "xlsx",
-                        "expected_document_item_count": 2,
-                        "expected_document_node_kind": "Grid"
-                    },
-                    {
-                        "type": "action",
-                        "action": {
-                            "document_next": { "timeout_seconds": 10.0 }
-                        }
-                    },
-                    {
-                        "type": "action",
-                        "action": {
-                            "open_fixture_document_url": {
-                                "path": "/documents/representative.pdf",
-                                "timeout_seconds": 20.0,
-                                "expected_document_format": "pdf",
-                                "expected_document_item_count": 13,
-                                "expected_document_node_kind": "Page"
-                            }
-                        }
-                    },
-                    {
-                        "type": "action",
-                        "action": {
-                            "open_fixture_document_error_url": {
-                                "path": "/documents/engine-failure.pdf",
-                                "timeout_seconds": 10.0,
-                                "expected_error_contains": "Layer: KDV worker"
-                            }
-                        }
-                    },
-                    {
-                        "type": "action",
-                        "action": {
-                            "open_fixture_url": {
-                                "path": "/oversized.pdf",
-                                "wait_seconds": 10.0,
-                                "expected_error_contains": "limit is 268435456 bytes"
-                            }
-                        }
-                    }
-                ]
-            }"#,
-        )?;
-
-        assert!(matches!(
-            &request.steps[0],
-            Step::OpenFile(step)
-                if step.wait_for_document_frame
-                    && step.expected_document_format.as_deref() == Some("xlsx")
-                    && step.expected_document_item_count == Some(2)
-                    && step.expected_document_node_kind.as_deref() == Some("Grid")
-        ));
-        assert!(matches!(
-            &request.steps[1],
-            Step::Action(action)
-                if action.action == UiAction::DocumentNext {
-                    timeout_seconds: 10.0
-                }
-        ));
-        assert!(matches!(
-            &request.steps[2],
-            Step::Action(action)
-                if matches!(
-                    &action.action,
-                    UiAction::OpenFixtureDocumentUrl {
-                        path,
-                        expected_document_format,
-                        expected_document_item_count: 13,
-                        expected_document_node_kind,
-                        ..
-                    } if path == "/documents/representative.pdf"
-                        && expected_document_format == "pdf"
-                        && expected_document_node_kind == "Page"
-                )
-        ));
-        assert!(matches!(
-            &request.steps[3],
-            Step::Action(action)
-                if matches!(
-                    &action.action,
-                    UiAction::OpenFixtureDocumentErrorUrl {
-                        path,
-                        expected_error_contains,
-                        ..
-                    } if path == "/documents/engine-failure.pdf"
-                        && expected_error_contains == "Layer: KDV worker"
-                )
-        ));
-        assert!(matches!(
-            &request.steps[4],
-            Step::Action(action)
-                if matches!(
-                    &action.action,
-                    UiAction::OpenFixtureUrl {
-                        path,
-                        expected_error_contains: Some(expected),
-                        ..
-                    } if path == "/oversized.pdf"
-                        && expected == "limit is 268435456 bytes"
-                )
-        ));
-        Ok(())
-    }
+}

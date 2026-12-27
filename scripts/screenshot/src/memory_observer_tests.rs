@@ -67,29 +67,11 @@ fn real_owned_process_probe_records_fixed_arguments() {
         .expect("vmmap and heap probe");
     let manifests = std::fs::read_dir(&dir)
         .expect("diagnostic output")
-        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.expect("read diagnostic entry"))
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"));
     let mut seen = 0;
     for entry in manifests {
-        let manifest_path = entry.path();
-        let manifest: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&manifest_path).expect("manifest"))
-                .expect("valid manifest");
-        assert_eq!(manifest["diagnostic_only"], true);
-        assert_eq!(manifest["parent_pid"], std::process::id());
-        assert_eq!(manifest["phase"], "owned_probe");
-        assert_eq!(manifest["args"][1], std::process::id().to_string());
-        assert!(
-            manifest["exit_status"]
-                .as_str()
-                .is_some_and(|status| status.contains("0"))
-        );
-        assert!(
-            manifest["command_path"]
-                .as_str()
-                .is_some_and(|path| path == VMMAP || path == HEAP)
-        );
-        assert!(manifest_path.with_extension("stdout").exists());
+        check_manifest(&entry.path());
         seen += 1;
     }
     assert_eq!(seen, 2);
@@ -102,4 +84,26 @@ fn enabled_observer_rejects_unsupported_os() {
     let dir = tempfile::tempdir().expect("temporary output directory");
     let error = MemoryObserver::new(true, dir.path()).expect_err("non-macOS must reject");
     assert!(error.to_string().contains("only on macOS"));
+}
+
+#[cfg(target_os = "macos")]
+fn check_manifest(manifest_path: &std::path::Path) {
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(manifest_path).expect("manifest"))
+            .expect("valid manifest");
+    assert_eq!(manifest["diagnostic_only"], true);
+    assert_eq!(manifest["parent_pid"], std::process::id());
+    assert_eq!(manifest["phase"], "owned_probe");
+    assert_eq!(manifest["args"][1], std::process::id().to_string());
+    assert!(
+        manifest["exit_status"]
+            .as_str()
+            .is_some_and(|status| status.contains("0"))
+    );
+    assert!(
+        manifest["command_path"]
+            .as_str()
+            .is_some_and(|path| path == VMMAP || path == HEAP)
+    );
+    assert!(manifest_path.with_extension("stdout").exists());
 }

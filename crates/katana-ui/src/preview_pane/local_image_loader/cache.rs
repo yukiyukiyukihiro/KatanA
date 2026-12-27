@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 
 impl LocalImageLoader {
     pub(super) fn evict_failed_decodes(&self, path: &std::path::Path) {
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         /* WHY: watch復旧を待たず実decodeを再試行するが、成功画像と別pathのcacheは保持する。失敗entryの使用bytesは0。 */
@@ -23,7 +23,7 @@ impl LocalImageLoader {
         if previous == frame {
             return;
         }
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         /* WHY: 同じframeの複数描画では破棄せず、前frameに表示された画像にも一回の猶予を与える。 */
@@ -45,9 +45,7 @@ impl LocalImageLoader {
         self.store_active_texture(key.clone(), texture.clone());
         let cacheable = self
             .inner
-            .cache
-            .lock()
-            .ok()
+            .access(&self.inner.cache)
             .is_some_and(|cache| cache.ready.contains_key(&key));
         if bytes <= IMAGE_CACHE_LIMIT && cacheable {
             self.store_texture(key, texture.clone());
@@ -60,28 +58,28 @@ impl LocalImageLoader {
             path: path.to_path_buf(),
             background,
         };
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         cache.active_images.remove(&key);
     }
 
     pub(super) fn is_pending(&self, key: &RequestKey) -> bool {
-        let Ok(pending) = self.inner.pending.lock() else {
+        let Some(pending) = self.inner.access(&self.inner.pending) else {
             return false;
         };
         pending.contains(key)
     }
 
     pub(super) fn remove_pending(&self, key: &RequestKey) {
-        let Ok(mut pending) = self.inner.pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.pending) else {
             return;
         };
         pending.remove(key);
     }
 
     pub(super) fn cached_status(&self, key: &RequestKey) -> Option<super::LocalImageStatus> {
-        let mut cache = self.inner.cache.lock().ok()?;
+        let mut cache = self.inner.access(&self.inner.cache)?;
         let frame = self.inner.active_frame.load(Ordering::Acquire);
         if let Some((_, seen)) = cache.active_images.get_mut(key) {
             *seen = frame;
@@ -114,7 +112,7 @@ impl LocalImageLoader {
         let bytes = image
             .as_ref()
             .map_or(0, |image| std::mem::size_of_val(image.pixels()));
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         let frame = self.inner.active_frame.load(Ordering::Acquire);
@@ -126,7 +124,7 @@ impl LocalImageLoader {
     }
 
     pub(super) fn store_texture(&self, key: RequestKey, texture: super::LocalImageTexture) {
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         cache.textures.insert(key.clone(), texture);
@@ -134,7 +132,7 @@ impl LocalImageLoader {
     }
 
     pub(super) fn store_active_texture(&self, key: RequestKey, texture: super::LocalImageTexture) {
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return;
         };
         cache.active_images.remove(&key);
@@ -153,12 +151,10 @@ fn store_oversized(
     }
     cache.textures.remove(&key);
     cache.active_textures.remove(&key);
-    let Ok(image) = image else {
-        return;
-    };
-    cache
-        .active_images
-        .insert(key.clone(), (Ok(Arc::new(image)), frame));
+    let result = image
+        .map(Arc::new)
+        .map_err(|error| decode_retry::failure(cache, &key, error));
+    cache.active_images.insert(key.clone(), (result, frame));
     trim_cache(cache, &key);
 }
 

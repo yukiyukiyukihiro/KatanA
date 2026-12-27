@@ -22,8 +22,10 @@ impl UpdateDownloadOps {
         let total_size = response
             .headers()
             .get("Content-Length")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.parse::<u64>().ok());
+            .map(|value| value.to_str())
+            .transpose()?
+            .map(str::parse::<u64>)
+            .transpose()?;
         if let Some(total_size) = total_size {
             storage::UpdateStorageOps::check_download(dest_path.as_ref(), total_size)?;
         }

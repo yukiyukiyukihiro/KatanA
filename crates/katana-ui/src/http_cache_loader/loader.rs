@@ -138,19 +138,7 @@ impl BytesLoader for PersistentHttpLoader {
     fn forget_all(&self) {
         self.cache.lock().clear();
 
-        let Ok(entries) = std::fs::read_dir(&self.cache_dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                if let Err(err) = std::fs::remove_dir_all(&path) {
-                    tracing::warn!("Failed to clear cache subdir {}: {err}", path.display());
-                }
-            } else if let Err(err) = std::fs::remove_file(&path) {
-                tracing::warn!("Failed to delete cache file {}: {err}", path.display());
-            }
-        }
+        HttpCacheDiskOps::clear_directory(&self.cache_dir);
     }
 
     fn byte_size(&self) -> usize {

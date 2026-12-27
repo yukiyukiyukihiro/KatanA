@@ -54,21 +54,7 @@ impl Execution<'_> {
             (bounds.x, bounds.y + bounds.height - 1),
             (bounds.x + bounds.width - 1, bounds.y + bounds.height - 1),
         ];
-        for (x, y) in corners {
-            let pixel = image.get_pixel(x, y).0;
-            ensure!(
-                pixel[..3]
-                    .iter()
-                    .zip(s.rgb)
-                    .all(|(actual, expected)| actual.abs_diff(expected) <= s.tolerance),
-                "HTML display corner ({x}, {y}) is rgb({},{},{}), expected {:?} +/- {}",
-                pixel[0],
-                pixel[1],
-                pixel[2],
-                s.rgb,
-                s.tolerance
-            );
-        }
+        validate_corners(&image, corners, s.rgb, s.tolerance)?;
         println!("  HTML display corners matched page RGB: {:?}", s.rgb);
 
         Ok(())
@@ -116,4 +102,31 @@ impl Execution<'_> {
 
         Ok(())
     }
+}
+
+const RECT_CORNERS: usize = 4;
+const RGB_COMPONENTS: usize = 3;
+
+fn validate_corners(
+    image: &image::RgbaImage,
+    corners: [(u32, u32); RECT_CORNERS],
+    expected: [u8; RGB_COMPONENTS],
+    tolerance: u8,
+) -> Result<()> {
+    for (x, y) in corners {
+        let pixel = image.get_pixel(x, y).0;
+        ensure!(
+            pixel[..RGB_COMPONENTS]
+                .iter()
+                .zip(expected)
+                .all(|(actual, expected)| actual.abs_diff(expected) <= tolerance),
+            "HTML display corner ({x}, {y}) is rgb({},{},{}), expected {:?} +/- {}",
+            pixel[0],
+            pixel[1],
+            pixel[2],
+            expected,
+            tolerance
+        );
+    }
+    Ok(())
 }

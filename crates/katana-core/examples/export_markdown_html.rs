@@ -67,55 +67,32 @@ impl ExportFormat {
         input_path: &Path,
         output_path: &Path,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        match self {
+        let format = match self {
             Self::Html => {
                 let html = HtmlExporter.export_markdown_to_html(
                     source,
                     DiagramColorPreset::dark(),
                     input_path.parent(),
                 )?;
-                Ok(std::fs::write(output_path, html)?)
+                return Ok(std::fs::write(output_path, html)?);
             }
-            Self::Pdf => {
-                PdfExporter
-                    .export(&ExportInput {
-                        format: BackendExportFormat::Pdf,
-                        markdown_source: source.to_string(),
-                        source_path: input_path.to_path_buf(),
-                        output_path: output_path.to_path_buf(),
-                        config: Default::default(),
-                    })
-                    .map(|_| ())
-                    .map_err(|e| std::io::Error::other(e.to_string()))?;
-                Ok(())
-            }
-            Self::Png => {
-                ImageExporter
-                    .export(&ExportInput {
-                        format: BackendExportFormat::Png,
-                        markdown_source: source.to_string(),
-                        source_path: input_path.to_path_buf(),
-                        output_path: output_path.to_path_buf(),
-                        config: Default::default(),
-                    })
-                    .map(|_| ())
-                    .map_err(|e| std::io::Error::other(e.to_string()))?;
-                Ok(())
-            }
-            Self::Jpeg => {
-                ImageExporter
-                    .export(&ExportInput {
-                        format: BackendExportFormat::Jpeg,
-                        markdown_source: source.to_string(),
-                        source_path: input_path.to_path_buf(),
-                        output_path: output_path.to_path_buf(),
-                        config: Default::default(),
-                    })
-                    .map(|_| ())
-                    .map_err(|e| std::io::Error::other(e.to_string()))?;
-                Ok(())
-            }
+            Self::Pdf => BackendExportFormat::Pdf,
+            Self::Png => BackendExportFormat::Png,
+            Self::Jpeg => BackendExportFormat::Jpeg,
+        };
+        let input = ExportInput {
+            format,
+            markdown_source: source.to_owned(),
+            source_path: input_path.to_owned(),
+            output_path: output_path.to_owned(),
+            config: Default::default(),
+        };
+        match self {
+            Self::Pdf => PdfExporter.export(&input),
+            _ => ImageExporter.export(&input),
         }
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
+        Ok(())
     }
 }
 

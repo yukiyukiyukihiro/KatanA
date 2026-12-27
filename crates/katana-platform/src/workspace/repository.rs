@@ -74,12 +74,14 @@ impl JsonWorkspaceRepository {
         let parent = self.path.parent()?;
         let settings_path = parent.join("settings.json");
 
-        if !settings_path.exists() {
-            return None;
-        }
-
-        let content = std::fs::read_to_string(&settings_path).ok()?;
-        let value: serde_json::Value = serde_json::from_str(&content).ok()?;
+        let value = match crate::stored_file::StoredFile::json::<serde_json::Value>(&settings_path)
+        {
+            Ok(settings) => settings?,
+            Err(error) => {
+                tracing::warn!(%error,path=?settings_path,"Cannot migrate legacy workspace");
+                return None;
+            }
+        };
         let workspace = value.get("workspace")?;
         let persisted = Self::legacy_paths(workspace, "persisted");
         let histories = Self::legacy_paths(workspace, "histories");

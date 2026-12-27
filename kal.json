@@ -1,13 +1,7 @@
 {
   "source_roots": [
-    "crates/katana-linter/src",
-    "crates/katana-linter/tests",
-    "crates/katana-core/src",
-    "crates/katana-core/tests",
-    "crates/katana-platform/src",
-    "crates/katana-platform/tests",
-    "crates/katana-ui/src",
-    "crates/katana-ui/tests"
+    "crates",
+    "scripts"
   ],
   "rules": {
     "i18n": {

@@ -28,7 +28,7 @@ pub(super) fn wait_for_html_browser_frame(
         if Instant::now() >= deadline {
             bail!("HTML browser did not produce an initial frame within {timeout_seconds:.2}s");
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 
@@ -71,34 +71,14 @@ pub(super) fn open_url_and_wait_for_html_frame(
     timeout_seconds: f64,
     expected_error_contains: Option<&str>,
 ) -> Result<()> {
-    let previous_frame = html_browser_frame_identity(harness);
-    harness
-        .state_mut()
-        .trigger_action(AppAction::OpenUrl(url.to_string()));
-    harness.ctx.request_repaint();
+    let previous_frame = start_navigation(harness, url);
     let deadline = async_assert_deadline(timeout_seconds)?;
     loop {
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        let (error, is_loading, active_source_url) = {
-            let app = harness.state_mut();
-            (
-                app.app_state_for_test().url_tab.last_error.clone(),
-                app.app_state_for_test().url_tab.is_loading,
-                app.app_state_for_test().url_tab.input.clone(),
-            )
-        };
+        let (error, is_loading, active_source_url) = url_state(harness);
         if let Some(error) = error {
-            if let Some(expected) = expected_error_contains {
-                let error = error.to_string();
-                ensure!(
-                    error.contains(expected),
-                    "opening URL {url:?} failed with {error:?}, expected diagnostic containing {expected:?}"
-                );
-                println!("  URL produced expected diagnostic: {error}");
-                return Ok(());
-            }
-            bail!("opening URL {url:?} failed: {error}");
+            return handle_url_error(url, error, expected_error_contains);
         }
         let current_frame = html_browser_frame_identity(harness);
         if opened_url_frame_ready(
@@ -107,17 +87,7 @@ pub(super) fn open_url_and_wait_for_html_frame(
             is_loading,
             &active_source_url,
         ) {
-            ensure!(
-                expected_error_contains.is_none(),
-                "URL {url:?} produced an HTML frame, expected an error containing {:?}",
-                expected_error_contains.unwrap_or_default()
-            );
-            let current_frame = current_frame.expect("ready frame was present");
-            println!(
-                "  URL produced HTML frame: origin={:?}, generation={}",
-                current_frame.origin, current_frame.generation
-            );
-            return Ok(());
+            return handle_ready_url(url, expected_error_contains, current_frame);
         }
         if Instant::now() >= deadline {
             bail!(
@@ -126,6 +96,60 @@ pub(super) fn open_url_and_wait_for_html_frame(
                  loading was {is_loading}"
             );
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
+}
+
+fn handle_url_error(url: &str, error: String, expected: Option<&str>) -> Result<()> {
+    if let Some(expected) = expected {
+        ensure!(
+            error.contains(expected),
+            "opening URL {url:?} failed with {error:?}, expected diagnostic containing {expected:?}"
+        );
+        println!("  URL produced expected diagnostic: {error}");
+        return Ok(());
+    }
+    bail!("opening URL {url:?} failed: {error}");
+}
+
+fn handle_ready_url(
+    url: &str,
+    expected: Option<&str>,
+    frame: Option<HtmlBrowserFrameIdentity>,
+) -> Result<()> {
+    ensure!(
+        expected.is_none(),
+        "URL {url:?} produced an HTML frame, expected an error containing {:?}",
+        expected.unwrap_or_default()
+    );
+    let frame = frame.expect("ready frame was present");
+    println!(
+        "  URL produced HTML frame: origin={:?}, generation={}",
+        frame.origin, frame.generation
+    );
+    Ok(())
+}
+
+fn url_state(harness: &mut Harness<'_, KatanaApp>) -> (Option<String>, bool, String) {
+    let app = harness.state_mut();
+    (
+        app.app_state_for_test()
+            .url_tab
+            .last_error
+            .as_ref()
+            .map(ToString::to_string),
+        app.app_state_for_test().url_tab.is_loading,
+        app.app_state_for_test().url_tab.input.clone(),
+    )
+}
+
+fn start_navigation(
+    harness: &mut Harness<'_, KatanaApp>,
+    url: &str,
+) -> Option<HtmlBrowserFrameIdentity> {
+    let previous_frame = html_browser_frame_identity(harness);
+    harness
+        .state_mut()
+        .trigger_action(AppAction::OpenUrl(url.to_string()));
+    previous_frame
 }

@@ -11,6 +11,7 @@ from postpublication_source_binding import REPOSITORY
 
 VERSION = "0.22.51"
 CHANGE = "v0-22-51-dependency-refresh"
+PREVIEW = "v0-22-53-repair-fullscreen-sidebar-html-scroll"
 BRANCH = f"release/v{VERSION}-public-release-evidence"
 CHANGES = Path("openspec/changes")
 SPEC = Path("openspec/specs/desktop-release-integrity/spec.md")
@@ -24,6 +25,8 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
     specs = {SPEC}
     if change == "v0-22-52-release-backlog":
         specs.add(Path("openspec/specs/release-verification/spec.md"))
+    elif change == PREVIEW:
+        specs = {Path("openspec/specs") / name / "spec.md" for name in ("workspace-shell", "html-file-preview")}
     elif change != CHANGE:
         raise ValueError("unregistered release archive")
     active = CHANGES / change
@@ -55,7 +58,12 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
     for path in originals - {Path("tasks.md")}:
         if git("show", f"{source}:{active / path}") != (archived / path).read_bytes():
             raise ValueError(f"archived source changed: {path}")
-    return archived / "tasks.md"
+    tasks = archived / "tasks.md"
+    if change == PREVIEW:
+        original = git("show", f"{source}:{active / 'tasks.md'}")
+        if original.replace(b"- [ ] 3.2 ", b"- [x] 3.2 ", 1) != tasks.read_bytes():
+            raise ValueError("expected only a publication task completion mark")
+    return tasks
 
 
 def archived_maintenance(version: str) -> bool:
@@ -70,7 +78,10 @@ def archived_maintenance(version: str) -> bool:
 
 
 def published_tasks(version=VERSION, change=CHANGE) -> Path:
-    if (version, change) not in {(VERSION, CHANGE), ("0.22.52", "v0-22-52-release-backlog")}:
+    if (version, change) not in {
+        (VERSION, CHANGE), ("0.22.52", "v0-22-52-release-backlog"),
+        ("0.22.53", PREVIEW),
+    }:
         raise ValueError("unexpected archive and version")
     branch = os.environ.get("GITHUB_HEAD_REF") or git("branch", "--show-current").decode().strip()
     ci_followup = (version == "0.22.52" and re.fullmatch(r"release/ci-[a-z0-9][a-z0-9-]*", branch)

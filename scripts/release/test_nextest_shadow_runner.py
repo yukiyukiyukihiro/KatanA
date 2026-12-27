@@ -41,7 +41,7 @@ class NextestShadowRunnerTests(unittest.TestCase):
         child = root / "versions.py"
         child.write_text(textwrap.dedent("""
             import sys
-            versions = {"nextest": "cargo-nextest 0.9.148", "llvm-cov": "cargo-llvm-cov 0.9.1"}
+            versions = {"nextest": "cargo-nextest 0.9.154", "llvm-cov": "cargo-llvm-cov 0.9.4"}
             print("cargo 1.90.0 (shadow-test)" if sys.argv[1] == "-V" else versions[sys.argv[1]])
         """), encoding="utf-8")
         return child
@@ -62,8 +62,8 @@ class NextestShadowRunnerTests(unittest.TestCase):
             child = self.version_child(root)
             versions = verify_tools([sys.executable, str(child)], dict(os.environ), root)
             self.assertEqual(versions, {
-                "nextest": "cargo-nextest 0.9.148",
-                "llvm-cov": "cargo-llvm-cov 0.9.1",
+                "nextest": "cargo-nextest 0.9.154",
+                "llvm-cov": "cargo-llvm-cov 0.9.4",
             })
 
     def test_tool_identity_uses_wrapper_and_rustc_sentinel_and_rejects_bad_tool(self):
@@ -106,7 +106,7 @@ class NextestShadowRunnerTests(unittest.TestCase):
                 root, [sys.executable, str(self.version_child(Path(directory)))], environment)
             receipt = RUNNER.initial_receipt(
                 root, output, [sys.executable, "cargo-wrapper"], environment,
-                {"nextest": "cargo-nextest 0.9.148", "llvm-cov": "cargo-llvm-cov 0.9.1"},
+                {"nextest": "cargo-nextest 0.9.154", "llvm-cov": "cargo-llvm-cov 0.9.4"},
                 identity)
             self.assertEqual(receipt["cargo_argv"], [sys.executable, "cargo-wrapper"])
             self.assertEqual(receipt["environment_identity"]["environment"]["CARGO_TARGET_DIR"],

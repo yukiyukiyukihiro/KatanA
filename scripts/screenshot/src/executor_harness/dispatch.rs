@@ -20,6 +20,16 @@ impl Execution<'_> {
             Step::OpenWorkspace(s) => self.open_workspace(s)?,
             Step::AssertActiveDocument(s) => self.assert_active_document(s)?,
             Step::AssertDocumentFrame(s) => self.assert_document_frame(s)?,
+            Step::Drag(step) => self.drag(step)?,
+            Step::Quit => {}
+            Step::Action(a) => return self.apply_action(&a.action),
+            other => self.observe(other)?,
+        }
+        Ok(true)
+    }
+
+    fn observe(&mut self, step: &Step) -> Result<()> {
+        match step {
             Step::AssertHtmlBrowserOrigin(s) => self.assert_html_browser_origin(s)?,
             Step::AssertHtmlBrowserFrameContainsRgb(s) => {
                 self.assert_html_browser_frame_contains_rgb(s)?
@@ -37,12 +47,11 @@ impl Execution<'_> {
             Step::RecordPreviewGeometry(s) => self.record_preview_geometry(s)?,
             Step::RecordTypography(s) => self.record_typography(s)?,
             Step::AssertRuntimeSnapshot(s) => self.assert_runtime_snapshot(s)?,
-            Step::Drag(step) => self.drag(step)?,
-            Step::Quit => {}
-            Step::Action(a) => return self.apply_action(&a.action),
+            _ => bail!("expected an observation step"),
         }
-        Ok(true)
+        Ok(())
     }
+
     pub(super) fn apply_action(&mut self, action: &UiAction) -> Result<bool> {
         match action {
             UiAction::OpenUrl { .. }
@@ -67,10 +76,16 @@ impl Execution<'_> {
             | UiAction::CloseDocSearch
             | UiAction::CloseActiveDocument { .. }
             | UiAction::CloseAllDocuments { .. } => self.tab_actions(action),
-            UiAction::RunMixedDocumentCycles { .. } => self.mixed_documents(action),
             UiAction::RefreshDiagnostics
             | UiAction::DocumentNext { .. }
             | UiAction::ApplyLintFixesForActiveFile => self.document_actions(action),
+            other => self.apply_input(other),
+        }
+    }
+
+    fn apply_input(&mut self, action: &UiAction) -> Result<bool> {
+        match action {
+            UiAction::RunMixedDocumentCycles { .. } => self.mixed_documents(action),
             UiAction::ClickNode { .. }
             | UiAction::HoverAt { .. }
             | UiAction::ClickAt { .. }

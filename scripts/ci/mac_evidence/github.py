@@ -6,7 +6,8 @@ import subprocess
 import time
 
 from binding import REPO, OWNER_ID, bind
-from receipt import canonical, choose, policy, report, require
+from receipt import MARK, canonical, choose, policy, report, require
+from rust_channel import check_compiler, published
 
 
 def command(*args):
@@ -75,11 +76,15 @@ def comments(number):
 
 
 def current_evidence(target):
-    c, data = choose(comments(target["pr"]), target, int(time.time()))
+    entries = comments(target["pr"])
+    require(any(str(c.get("body")).startswith(MARK) for c in entries))
+    stable = published()
+    print(f"Required Rust stable {stable[0]} ({stable[1]})")
+    c, data = choose(entries, target, int(time.time()), stable)
     latest = remote(f"issues/comments/{c['id']}")
     require(latest["body"] == c["body"])
     require(latest["issue_url"] == f"https://api.github.com/repos/{REPO}/issues/{target['pr']}")
-    checked, _ = choose([latest], target, int(time.time()))
+    checked, _ = choose([latest], target, int(time.time()), stable)
     return checked["id"], data
 
 
@@ -89,8 +94,10 @@ def publish(data):
     require(type(who.get("id")) is int and who["id"] == OWNER_ID and who.get("type") == "User")
     pr = target["pr"]
     require(identify("collect", pr, target["base"], target["head"]) == target)
+    stable = published()
+    check_compiler(data["tools"], stable)
     try:
-        choose(comments(pr), target, int(time.time()))
+        choose(comments(pr), target, int(time.time()), stable)
     except ValueError:
         pass
     else:

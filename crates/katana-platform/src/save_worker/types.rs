@@ -3,6 +3,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 pub(super) type SaveTask = Box<dyn FnOnce() -> anyhow::Result<()> + Send + 'static>;
 
+#[derive(Default)]
 pub(super) struct State {
     pub(super) pending: VecDeque<(String, SaveTask)>,
     pub(super) running: bool,

@@ -1,5 +1,5 @@
 use crate::Violation;
-use crate::utils::LinterParserOps;
+use crate::utils::{LinterParserOps, LinterSourceOps};
 use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 
@@ -29,7 +29,10 @@ impl ConditionalFrameOps {
             return Vec::new();
         }
 
-        let source = std::fs::read_to_string(path).unwrap_or_default();
+        let source = match LinterSourceOps::read(path) {
+            Ok(source) => source,
+            Err(error) => return vec![error],
+        };
         let lines: Vec<&str> = source.lines().collect();
 
         let mut visitor = ConditionalFrameVisitor {

@@ -26,9 +26,13 @@ fn successful_spawn_keeps_files_until_the_parent_exits() {
     );
     let marker = root.path().join("helper-completed");
     let deadline = Instant::now() + Duration::from_secs(15);
-    while std::fs::read_to_string(&marker).ok().as_deref() != Some("parent exited")
-        && Instant::now() < deadline
-    {
+    while Instant::now() < deadline {
+        match std::fs::read_to_string(&marker) {
+            Ok(text) if text == "parent exited" => break,
+            Ok(_) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => panic!("cannot read helper marker: {error}"),
+        }
         std::thread::yield_now();
     }
     assert_eq!(std::fs::read_to_string(marker).unwrap(), "parent exited");

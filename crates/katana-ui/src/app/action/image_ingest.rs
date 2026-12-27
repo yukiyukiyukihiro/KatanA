@@ -17,20 +17,28 @@ impl KatanaApp {
         });
 
         match file_result {
-            Ok(Some(source_path)) => {
-                let Ok(bytes) = std::fs::read(&source_path) else {
-                    return;
-                };
-                let ext = source_path
-                    .extension()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("png");
-                self.process_image_ingest(&bytes, ext);
-            }
+            Ok(Some(source_path)) => self.ingest_image_path(&source_path),
             Ok(None) => {}
             Err(_) => {
                 self.pending_dialog_action = Some(crate::app_state::AppAction::IngestImageFile);
                 self.file_dialog.pick_file();
+            }
+        }
+    }
+
+    pub(crate) fn ingest_image_path(&mut self, path: &std::path::Path) {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("png");
+                self.process_image_ingest(&bytes, extension);
+            }
+            Err(error) => {
+                tracing::error!(%error,?path,"Cannot read selected image");
+                let action = &crate::i18n::I18nOps::get().search.command_ingest_image_file;
+                self.state.layout.status_message = Some((
+                    format!("{action}: {error}"),
+                    crate::app_state::StatusType::Error,
+                ));
             }
         }
     }

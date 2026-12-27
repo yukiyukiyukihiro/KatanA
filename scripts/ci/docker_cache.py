@@ -64,11 +64,9 @@ def compose_command(platform_name: str, arguments: list[str]) -> tuple[list[str]
     return command, environment
 
 
-def cache_volume(system: str, environment: dict[str, str]) -> str:
-    service = {"linux": "ubuntu-test", "windows": "windows-test"}[system]
+def cache_volume(system: str, service: str, environment: dict[str, str]) -> str:
     # 共有する領域の名前はホストではなく実際のコンテナの CPU と UID で固定する。
     base = ["docker", "compose", "-f", str(COMPOSE[system])]
-    subprocess.run([*base, "build", service], check=True, cwd=ROOT, env=environment)
     probe = [*base, "run", "--rm",
              "--no-deps", "-T", "--entrypoint", "sh", service,
              "-ec", 'test "$(uname -s)" = Linux; echo "$(uname -m)-$(id -u)"']
@@ -88,8 +86,12 @@ def main(argv: list[str]) -> int:
     if arguments[:1] == ["--"]:
         arguments = arguments[1:]
     command, environment = compose_command(argv[0], arguments)
+    from platform_rust import build_checked_image
+
+    service = {"linux": "ubuntu-test", "windows": "windows-test"}[argv[0]]
+    build_checked_image(COMPOSE[argv[0]], service, environment)
     if environment.get("KATANA_DOCKER_CACHE_MODE") == "trusted":
-        environment["KATANA_DOCKER_CACHE_VOLUME"] = cache_volume(argv[0], environment)
+        environment["KATANA_DOCKER_CACHE_VOLUME"] = cache_volume(argv[0], service, environment)
     return subprocess.run(command, cwd=ROOT, env=environment, check=False).returncode
 
 

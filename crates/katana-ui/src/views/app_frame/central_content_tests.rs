@@ -55,7 +55,7 @@ fn pptx_app_for_path(document_path: &std::path::Path) -> KatanaApp {
     state.document.active_doc_idx = Some(0);
     state.layout.show_slideshow = true;
     let mut app = KatanaApp::new(state);
-    let source = DocumentSurfaceSource::local(&document_path).expect("PPTX source");
+    let source = DocumentSurfaceSource::local(document_path).expect("PPTX source");
     let mut pane = PreviewPane::default();
     pane.full_render_document_source(source, true);
     app.tab_previews.push(TabPreviewCache {

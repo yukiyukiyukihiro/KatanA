@@ -82,31 +82,16 @@ impl MemoryObserver {
     fn run_command(&self, spec: CommandSpec<'_>, args: Vec<String>) -> Result<CommandResult> {
         let (stdout, stderr) = self.open_output_files(spec.stem, spec.name)?;
         let command_started_at_ms = epoch_ms()?;
-        let stdout_path = self
-            .output_dir
-            .join(format!("{}-{}.stdout", spec.stem, spec.name));
-        let stderr_path = self
-            .output_dir
-            .join(format!("{}-{}.stderr", spec.stem, spec.name));
+        let (stdout_path, stderr_path) = self.command_paths(spec.stem, spec.name);
         let status = execute_command(spec.path, &args, stdout, stderr, &stdout_path, &stderr_path)?;
         let command_finished_at_ms = epoch_ms()?;
         let output_within_limit = !status.output_limit_exceeded;
-        self.write_manifest(
-            CommandRun {
-                step_index: spec.step_index,
-                phase: spec.phase,
-                observer_started_at_ms: spec.observer_started_at_ms,
-                args,
-                path: spec.path,
-                command_started_at_ms,
-                command_finished_at_ms,
-                timed_out: status.timed_out,
-                status: status.status,
-                output_within_limit,
-                output_limit_exceeded: status.output_limit_exceeded,
-            },
-            spec.stem,
-            spec.name,
+        self.save_command_manifest(
+            &spec,
+            args,
+            command_started_at_ms,
+            command_finished_at_ms,
+            &status,
         )?;
         ensure!(
             output_within_limit,
@@ -115,6 +100,41 @@ impl MemoryObserver {
             spec.name
         );
         Ok(status)
+    }
+
+    fn command_paths(&self, stem: &str, name: &str) -> (PathBuf, PathBuf) {
+        (
+            self.output_dir.join(format!("{stem}-{name}.stdout")),
+            self.output_dir.join(format!("{stem}-{name}.stderr")),
+        )
+    }
+
+    fn save_command_manifest(
+        &self,
+        spec: &CommandSpec<'_>,
+        args: Vec<String>,
+        started: u128,
+        finished: u128,
+        status: &CommandResult,
+    ) -> Result<()> {
+        let output_within_limit = !status.output_limit_exceeded;
+        self.write_manifest(
+            CommandRun {
+                step_index: spec.step_index,
+                phase: spec.phase,
+                observer_started_at_ms: spec.observer_started_at_ms,
+                args,
+                path: spec.path,
+                command_started_at_ms: started,
+                command_finished_at_ms: finished,
+                timed_out: status.timed_out,
+                status: status.status,
+                output_within_limit,
+                output_limit_exceeded: status.output_limit_exceeded,
+            },
+            spec.stem,
+            spec.name,
+        )
     }
 
     fn write_manifest(&self, run: CommandRun<'_>, stem: &str, name: &str) -> Result<()> {

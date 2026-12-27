@@ -45,7 +45,7 @@ impl MarkdownLinterBridgeOps {
             }
         }
 
-        catch_unwind(AssertUnwindSafe(|| {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
             MarkdownLinterOps::evaluate_all(
                 path,
                 content,
@@ -53,8 +53,17 @@ impl MarkdownLinterBridgeOps {
                 &severity_map,
                 &options.rules,
             )
-        }))
-        .unwrap_or_default()
+        }));
+        Self::translate_evaluation_outcome(outcome)
+    }
+
+    fn translate_evaluation_outcome(
+        outcome: std::thread::Result<Vec<MarkdownDiagnostic>>,
+    ) -> Vec<MarkdownDiagnostic> {
+        outcome.unwrap_or_else(|_| {
+            tracing::error!("Markdown evaluation panicked, no diagnostics available");
+            Vec::new()
+        })
     }
 
     #[cfg(test)]

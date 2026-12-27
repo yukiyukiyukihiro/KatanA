@@ -7,7 +7,10 @@ pub(super) fn step_for_seconds(
     mut recording: Option<&mut ActiveRecording>,
     seconds: f64,
 ) -> Result<()> {
-    let fps = recording.as_ref().map(|r| r.fps as f64).unwrap_or(60.0);
+    let fps = recording
+        .as_ref()
+        .map(|r| r.fps as f64)
+        .unwrap_or(DEFAULT_CAPTURE_FPS as f64);
     let frames = ((seconds * fps) as usize).max(1);
     for _ in 0..frames {
         harness.step();

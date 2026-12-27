@@ -5,7 +5,6 @@ mod pdf;
 mod render;
 mod types;
 
-use crate::shell_ui::TOC_PANEL_DEFAULT_WIDTH;
 pub(crate) use types::*;
 
 use eframe::egui;
@@ -13,41 +12,9 @@ use eframe::egui;
 #[cfg(test)]
 mod tests;
 
-const TOC_MIN_WIDTH: f32 = 100.0;
-const TOC_MAX_WIDTH: f32 = 500.0;
-
 impl<'a> TocPanel<'a> {
     pub(crate) fn panel_frame(style: &egui::Style) -> egui::Frame {
         egui::Frame::window(style).inner_margin(egui::Margin::ZERO)
-    }
-
-    /// Render the TOC as a `SidePanel` (used only when the panel is pinned in a split layout).
-    ///
-    /// WHY: Kept for callers that still need a SidePanel (e.g. split-view without overlay).
-    #[allow(dead_code)]
-    pub fn show_as_panel(
-        mut self,
-        ui: &mut egui::Ui,
-    ) -> (Option<usize>, Option<usize>, egui::Rect) {
-        use katana_platform::settings::TocPosition;
-        let position = self.state.config.settings.settings().layout.toc_position;
-
-        let width = TOC_PANEL_DEFAULT_WIDTH;
-        let panel = match position {
-            TocPosition::Left => egui::Panel::left("toc_panel"),
-            TocPosition::Right => egui::Panel::right("toc_panel"),
-        };
-
-        let mut output = (None, None);
-        let panel_resp = panel
-            .frame(Self::panel_frame(&ui.ctx().global_style()))
-            .default_size(width)
-            .size_range(TOC_MIN_WIDTH..=TOC_MAX_WIDTH)
-            .show_inside(ui, |ui| {
-                output = self.show_toc_content(ui);
-            });
-
-        (output.0, output.1, panel_resp.response.rect)
     }
 
     /// Render the TOC content directly into the given `ui` without a wrapping SidePanel.

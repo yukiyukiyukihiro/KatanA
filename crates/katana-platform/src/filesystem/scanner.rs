@@ -85,7 +85,7 @@ impl ScannerOps {
         }
         use rayon::prelude::*;
         let iter = std::fs::read_dir(dir)?;
-        let child_entries: Vec<_> = iter.filter_map(Result::ok).collect();
+        let child_entries = iter.collect::<std::io::Result<Vec<_>>>()?;
         let mut entries: Vec<TreeEntry> = child_entries
             .into_par_iter()
             .filter_map(|entry| Self::process_entry(&entry, current_depth, ctx))

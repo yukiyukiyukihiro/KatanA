@@ -14,9 +14,14 @@ fn toc_cooldown_id() -> egui::Id {
     egui::Id::new("toc_hover_cooldown")
 }
 impl<'a> PreviewSidePanels<'a> {
-    pub(super) fn render_toc(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn render_toc(&mut self, ui: &mut egui::Ui, available: bool) {
         let toc_visible = self.app.state.config.settings.settings().layout.toc_visible;
-        if !toc_visible {
+        if !available || !toc_visible {
+            /* WHY: 前の文書のホバー状態と再表示の抑止を次の文書へ引き継がない。 */
+            ui.ctx().data_mut(|data| {
+                data.remove::<bool>(toc_hover_id());
+                data.remove::<bool>(toc_cooldown_id());
+            });
             return;
         }
 

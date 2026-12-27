@@ -35,7 +35,9 @@ fn with_family_aliases(bytes: &mut [u8], family_name: &str) {
         let mut encoded = family_name.encode_utf16().collect::<Vec<_>>();
         encoded.resize(record.length / UTF16_CODE_UNIT_BYTES, u16::from(b' '));
         for (chunk, code_unit) in bytes[record.start..record.start + record.length]
-            .chunks_exact_mut(UTF16_CODE_UNIT_BYTES)
+            .as_chunks_mut::<UTF16_CODE_UNIT_BYTES>()
+            .0
+            .iter_mut()
             .zip(encoded)
         {
             chunk.copy_from_slice(&code_unit.to_be_bytes());

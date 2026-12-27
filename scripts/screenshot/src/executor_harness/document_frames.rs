@@ -17,32 +17,47 @@ pub(super) fn wait_for_document_frame(
     loop {
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        let failure = harness.state_mut().document_failure_for_test();
-        if document_failure_advanced(previous_failure.as_deref(), failure.as_deref()) {
-            let failure = failure.expect("advanced document failure must exist");
-            bail!("document viewer failed before its first frame:\n{failure}");
-        }
-        let current = document_frame_identity(harness);
-        let idle = harness.state_mut().document_is_idle_for_test() == Some(true);
-        if idle && current.as_ref() != previous_frame.as_ref() {
-            if let Some(current) = current {
-                let elapsed = started_at.elapsed();
-                println!(
-                    "  document first frame ready in {:.3}s: format={}, item={}/{}, node={}",
-                    elapsed.as_secs_f64(),
-                    current.format,
-                    current.active_index.saturating_add(1),
-                    current.item_count,
-                    current.node_kind,
-                );
-                return Ok((elapsed, current));
-            }
+        ensure_document_frame_has_no_failure(harness, previous_failure.as_deref())?;
+        if let Some(current) = ready_document_frame(harness, previous_frame.as_ref()) {
+            let elapsed = started_at.elapsed();
+            println!(
+                "  document first frame ready in {:.3}s: format={}, item={}/{}, node={}",
+                elapsed.as_secs_f64(),
+                current.format,
+                current.active_index.saturating_add(1),
+                current.item_count,
+                current.node_kind,
+            );
+            return Ok((elapsed, current));
         }
         if Instant::now() >= deadline {
             bail!("document viewer did not produce an initial frame within {timeout_seconds:.2}s");
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
+}
+
+fn ensure_document_frame_has_no_failure(
+    harness: &mut Harness<'_, KatanaApp>,
+    previous: Option<&str>,
+) -> Result<()> {
+    let failure = harness.state_mut().document_failure_for_test();
+    if document_failure_advanced(previous, failure.as_deref()) {
+        bail!(
+            "document viewer failed before its first frame:\n{}",
+            failure.expect("failure exists")
+        );
+    }
+    Ok(())
+}
+
+fn ready_document_frame(
+    harness: &mut Harness<'_, KatanaApp>,
+    previous: Option<&DocumentFrameIdentity>,
+) -> Option<DocumentFrameIdentity> {
+    let current = document_frame_identity(harness)?;
+    let idle = harness.state_mut().document_is_idle_for_test() == Some(true);
+    (idle && Some(&current) != previous).then_some(current)
 }
 
 pub(super) fn wait_for_document_failure(
@@ -69,7 +84,7 @@ pub(super) fn wait_for_document_failure(
         if Instant::now() >= deadline {
             bail!("document did not fail within {timeout_seconds:.2}s");
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 
@@ -130,6 +145,6 @@ pub(super) fn wait_for_document_surface_idle(
                  {timeout_seconds:.2}s: frame={frame:?}, idle={idle:?}, failure={failure:?}"
             );
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }

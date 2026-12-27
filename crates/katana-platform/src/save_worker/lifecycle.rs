@@ -3,17 +3,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 impl SaveWorker {
     pub fn new(name: &str) -> Self {
-        let state = Arc::new((
-            Mutex::new(State {
-                pending: std::collections::VecDeque::new(),
-                running: false,
-                running_keys: Vec::new(),
-                stopping: false,
-                error: std::collections::HashMap::new(),
-                notified_errors: std::collections::HashSet::new(),
-            }),
-            Condvar::new(),
-        ));
+        let state = Arc::new((Mutex::new(State::default()), Condvar::new()));
         let worker_state = Arc::clone(&state);
         let thread = std::thread::Builder::new()
             .name(name.to_string())
@@ -25,11 +15,23 @@ impl SaveWorker {
         }
     }
 
+    fn worker_guard<T>(guard: std::sync::LockResult<T>, wake: &Condvar) -> Option<T> {
+        match guard {
+            Ok(state) => Some(state),
+            Err(error) => {
+                /* WHY: flushの待機側にも破損を通知し、完了していない保存を成功と扱わせない。 */
+                tracing::error!(%error, "Save worker lock poisoned");
+                wake.notify_all();
+                None
+            }
+        }
+    }
+
     fn take_task(shared: &(Mutex<State>, Condvar)) -> Option<(String, SaveTask)> {
         let (lock, wake) = shared;
-        let mut state = lock.lock().ok()?;
+        let mut state = Self::worker_guard(lock.lock(), wake)?;
         while state.pending.is_empty() && !state.stopping {
-            state = wake.wait(state).ok()?;
+            state = Self::worker_guard(wake.wait(state), wake)?;
         }
         let (key, task) = state.pending.pop_front()?;
         state.running = true;
@@ -42,7 +44,9 @@ impl SaveWorker {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(task))
                 .unwrap_or_else(|_| Err(anyhow::anyhow!("queued operation panicked")));
             let (lock, wake) = worker_state;
-            let Ok(mut state) = lock.lock() else { return };
+            let Some(mut state) = Self::worker_guard(lock.lock(), wake) else {
+                return;
+            };
             match result {
                 Ok(()) => {
                     state.error.remove(&key);
@@ -70,8 +74,38 @@ impl Drop for SaveWorker {
         state.stopping = true;
         wake.notify_all();
         drop(state);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+        if let Some(thread) = self.thread.take()
+            && let Err(cause) = thread.join()
+        {
+            tracing::error!(?cause, "Save worker terminated unexpectedly");
         }
+    }
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+
+    #[test]
+    fn drop_joins_panicked_worker_without_propagating_failure() {
+        let state = Arc::new((Mutex::new(State::default()), Condvar::new()));
+        let worker_state = Arc::clone(&state);
+        let thread = std::thread::spawn(move || {
+            let (lock, wake) = &*worker_state;
+            let guard = lock.lock().expect("worker lock");
+            let stopped = wake
+                .wait_while(guard, |state| !state.stopping)
+                .expect("shutdown");
+            drop(stopped);
+            panic!("worker failure during shutdown");
+        });
+        let worker = SaveWorker {
+            state: Arc::clone(&state),
+            thread: Some(thread),
+        };
+
+        drop(worker);
+        assert!(state.0.lock().expect("shutdown state").stopping);
+        assert_eq!(Arc::strong_count(&state), 1);
     }
 }

@@ -141,11 +141,7 @@ fn test_integration_toc_panel_hides_when_disabled() {
     harness.step();
     harness.step();
 
-    let is_panel_visible = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        harness.query_all_by_label(&toc_title).count()
-    }))
-    .unwrap_or(0)
-        > 0;
+    let is_panel_visible = harness.query_all_by_label(&toc_title).count() > 0;
 
     assert!(
         !is_panel_visible,

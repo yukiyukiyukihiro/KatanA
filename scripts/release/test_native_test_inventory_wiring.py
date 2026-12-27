@@ -31,13 +31,13 @@ def pinned_installer(source, job, step, tool):
 class InventoryWiringTests(unittest.TestCase):
     def test_tool_installers_share_the_pinned_coverage_compatible_revision(self) -> None:
         cases = (("release-readiness.yml", "release-check", "Install Linux release check tools", "just"),
-                 ("release-readiness.yml", "release-check", "Install release validation tools", "cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"),
-                 ("build-and-release.yml", "preflight", "Install release validation tools", "cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"),
-                 ("build-and-release.yml", "cleanup_default", None, "just,cargo-deny@0.20.2"),
+                 ("release-readiness.yml", "release-check", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
+                 ("build-and-release.yml", "preflight", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
+                 ("build-and-release.yml", "cleanup_default", None, "just,cargo-deny@0.22.3"),
                  ("test-and-build.yml", "test", "Install just", "just"),
-                 ("test-and-build.yml", "test", "Install coverage tool", "cargo-llvm-cov@0.9.1"),
+                 ("test-and-build.yml", "test", "Install coverage tool", "cargo-llvm-cov@0.9.4"),
                  ("test-and-build.yml", "lint", "Install just", "just"),
-                 ("test-and-build.yml", "supply-chain", "Install cargo-deny", "cargo-deny@0.20.2"))
+                 ("test-and-build.yml", "supply-chain", "Install cargo-deny", "cargo-deny@0.22.3"))
         revisions = []
         for filename, job, step, tool in cases:
             with self.subTest(workflow=filename, job=job, step=step):
@@ -82,10 +82,10 @@ class InventoryWiringTests(unittest.TestCase):
                 body = source.split(f"\n  {name}:\n", 1)[1]
                 job = re.split(r"\n  [a-zA-Z_][\w-]*:\n", body, maxsplit=1)[0]
                 self.assertIn("components: llvm-tools-preview", job)
-                self.assertIn("tool: cargo-deny@0.20.2,cargo-llvm-cov@0.9.1", job)
+                self.assertIn("tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4", job)
                 self.assertNotIn("~/.cargo/bin", job)
                 self.assertLess(job.index("components: llvm-tools-preview"),
-                                job.index("tool: cargo-deny@0.20.2,cargo-llvm-cov@0.9.1"))
+                                job.index("tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"))
 
     def test_normal_entry_preserves_worker_and_original_nonrecording_command(self) -> None:
         source = (ROOT / "scripts/ci/with-office-test-worker.sh").read_text(encoding="utf-8")
@@ -96,6 +96,18 @@ class InventoryWiringTests(unittest.TestCase):
         self.assertIn('scripts/ci/isolated-test-config.py -- python3 scripts/release/record-test-invocation.py', source)
         self.assertLess(source.index("export KATANA_KDV_OFFICE_WORKER"),
                         source.index("record-test-invocation.py"))
+
+    def test_coverage_checks_the_workflow_tool_before_clean_and_build(self) -> None:
+        script = (ROOT / "scripts/ci/coverage.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/test-and-build.yml").read_text(encoding="utf-8")
+        maintenance = (ROOT / "just/maintenance.just").read_text(encoding="utf-8")
+        self.assertTrue(script.startswith("#!/bin/zsh -f\n"))
+        pin, = re.findall(r"(?m)^ +tool: cargo-llvm-cov@([0-9.]+)$", workflow)
+        self.assertIn(f"expected='cargo-llvm-cov {pin}'", script)
+        self.assertLess(script.index("actual=$(cargo llvm-cov --version)"), script.index("--check-tool"))
+        self.assertLess(script.index("--check-tool"), script.index("cargo llvm-cov clean"))
+        self.assertIn("check-full: check-stable-rust check-coverage-tool ", maintenance)
+        self.assertIn("scripts/ci/coverage.sh --check-tool", maintenance)
 
     def test_coverage_records_four_distinct_original_test_selections(self) -> None:
         source = (ROOT / "scripts/ci/coverage.sh").read_text(encoding="utf-8")

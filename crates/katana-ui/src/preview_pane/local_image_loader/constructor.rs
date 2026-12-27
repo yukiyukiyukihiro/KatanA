@@ -9,6 +9,7 @@ impl Default for LocalImageLoader {
             mpsc::sync_channel(super::INVALIDATION_QUEUE_CAPACITY);
         Self {
             inner: Arc::new(Inner {
+                failed: std::sync::OnceLock::new(),
                 result_rx: Mutex::new(result_rx),
                 result_tx,
                 invalidation_rx: Mutex::new(invalidation_rx),

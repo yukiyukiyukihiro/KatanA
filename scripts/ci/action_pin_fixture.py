@@ -20,7 +20,7 @@ PIN_CASES = (
         ("1e29709c0ec63babbe8f266397a465f29a825f91", "86f7a0ffb25f40114606501a311ebcfaf882ea32"),
         "scripts/release/test-release-flow-contract.py",
         "WorkflowContractTests.test_coverage_installer_is_pinned_before_execution",
-        (("tool: cargo-llvm-cov@0.9.1", "tool: cargo-llvm-cov@0.9.0"),
+        (("tool: cargo-llvm-cov@0.9.4", "tool: cargo-llvm-cov@0.9.0"),
          ("fallback: none", "fallback: cargo"),
          ("runner.os == 'macOS'", "runner.os == 'Linux'")),
     ),

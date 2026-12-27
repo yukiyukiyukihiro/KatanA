@@ -26,34 +26,60 @@ pub(super) fn advance_document_and_wait(
     loop {
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        if let Some(failure) = harness.state_mut().document_failure_for_test() {
-            bail!("document viewer failed while advancing:\n{failure}");
-        }
-        if let Some(current) = document_frame_identity(harness) {
-            let idle = harness.state_mut().document_is_idle_for_test() == Some(true);
-            if idle
-                && current.document_path == previous.document_path
-                && current.active_index == previous.active_index.saturating_add(1)
-            {
-                println!(
-                    "  document advanced: format={}, item={}/{}",
-                    current.format,
-                    current.active_index.saturating_add(1),
-                    current.item_count
-                );
-                return Ok(());
-            }
+        ensure_no_document_failure(harness)?;
+        if document_advanced(harness, &previous) {
+            return Ok(());
         }
         if Instant::now() >= deadline {
-            let current = document_frame_identity(harness);
-            let idle = harness.state_mut().document_is_idle_for_test();
-            let failure = harness.state_mut().document_failure_for_test();
-            bail!(
-                "document viewer did not advance from item {} within {timeout_seconds:.2}s: \
-                 current={current:?}, idle={idle:?}, failure={failure:?}",
-                previous.active_index.saturating_add(1),
-            );
+            return Err(document_advance_timeout(
+                harness,
+                &previous,
+                timeout_seconds,
+            ));
         }
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
+}
+
+fn ensure_no_document_failure(harness: &mut Harness<'_, KatanaApp>) -> Result<()> {
+    if let Some(failure) = harness.state_mut().document_failure_for_test() {
+        bail!("document viewer failed while advancing:\n{failure}");
+    }
+    Ok(())
+}
+
+fn document_advanced(
+    harness: &mut Harness<'_, KatanaApp>,
+    previous: &DocumentFrameIdentity,
+) -> bool {
+    let Some(current) = document_frame_identity(harness) else {
+        return false;
+    };
+    let idle = harness.state_mut().document_is_idle_for_test() == Some(true);
+    let advanced = idle
+        && current.document_path == previous.document_path
+        && current.active_index == previous.active_index.saturating_add(1);
+    if advanced {
+        println!(
+            "  document advanced: format={}, item={}/{}",
+            current.format,
+            current.active_index.saturating_add(1),
+            current.item_count
+        );
+    }
+    advanced
+}
+
+fn document_advance_timeout(
+    harness: &mut Harness<'_, KatanaApp>,
+    previous: &DocumentFrameIdentity,
+    timeout_seconds: f64,
+) -> anyhow::Error {
+    let current = document_frame_identity(harness);
+    let idle = harness.state_mut().document_is_idle_for_test();
+    let failure = harness.state_mut().document_failure_for_test();
+    anyhow::anyhow!(
+        "document viewer did not advance from item {} within {timeout_seconds:.2}s: current={current:?}, idle={idle:?}, failure={failure:?}",
+        previous.active_index.saturating_add(1)
+    )
 }

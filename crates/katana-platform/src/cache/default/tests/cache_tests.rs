@@ -80,7 +80,8 @@ fn test_clear_directory_fallback_on_file() {
     let tmp = TempDir::new().unwrap();
     let file_path = tmp.path().join("just_a_file.txt");
     std::fs::write(&file_path, b"test").unwrap();
-    DefaultCacheService::clear_directory(&file_path);
+    DefaultCacheService::clear_all_directories_in(tmp.path());
+    assert_eq!(std::fs::read(&file_path).unwrap(), b"test");
 }
 
 #[test]

@@ -55,7 +55,7 @@ fn seed_small_batch(loader: &LocalImageLoader) -> Vec<RequestKey> {
             path: PathBuf::from(format!("batch-small-{index}.png")),
             background: TEST_BACKGROUND,
         };
-        send_result(&loader, key.clone(), Ok(small_image()));
+        send_result(loader, key.clone(), Ok(small_image()));
         keys.push(key);
     }
     keys
@@ -69,7 +69,7 @@ fn collect_texture_ids(
     let mut textures = Vec::new();
     for (index, key) in keys.iter().enumerate() {
         let LocalTextureStatus::Ready(texture) =
-            loader.texture(&context, &key.path, key.background, index)
+            loader.texture(context, &key.path, key.background, index)
         else {
             panic!("every result in one poll batch must be displayable once")
         };

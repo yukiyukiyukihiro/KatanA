@@ -114,7 +114,8 @@ class ComposeSelection(unittest.TestCase):
         code = ("import json, sys; from docker_cache import compose_command; "
                 "print(json.dumps(compose_command(sys.argv[1], ['service', 'cargo', 'test'])[0]))")
         return subprocess.run([sys.executable, "-B", "-c", code, system], cwd=self.scripts,
-                              env=self.env | values, text=True, capture_output=True, timeout=15)
+                              env=self.env | values | {"PYTHONIOENCODING": "utf-8"},
+                              encoding="utf-8", capture_output=True, timeout=15)
 
     def test_disabled_preserves_arguments_and_does_not_mount_cache(self):
         result = self.select()

@@ -12,7 +12,7 @@ pub(super) fn run_global_search(
     harness
         .state_mut()
         .trigger_action(AppAction::ToggleSearchModal);
-    step_for_seconds(harness, recording.as_deref_mut(), 0.3)?;
+    step_for_seconds(harness, recording.as_deref_mut(), SEARCH_SETTLE_SECONDS)?;
     {
         let search = &mut harness.state_mut().app_state_mut().search;
         search.active_tab = if tab == "markdown_content" {
@@ -36,39 +36,50 @@ pub(super) fn run_global_search(
 }
 
 fn apply_global_search_query(harness: &mut Harness<'_, KatanaApp>, tab: &str, query: &str) {
-    let app = harness.state_mut().app_state_mut();
     if tab == "markdown_content" {
-        app.search.md_search.query = query.to_string();
-        let workspace_root = app.workspace.data.as_ref().map(|ws| ws.root.clone());
-        app.search.md_last_params = Some((app.search.md_search.clone(), workspace_root));
-        if let Some(ws) = app.workspace.data.as_ref() {
-            app.search.md_results = katana_core::search::WorkspaceSearchOps::search_workspace(
-                ws,
-                query,
-                app.search.md_search.match_case,
-                app.search.md_search.match_word,
-                app.search.md_search.use_regex,
-                50,
-            );
-        }
+        apply_markdown_search(harness, query);
     } else {
-        app.search.file_search.query = query.to_string();
-        let mut matches = Vec::new();
-        if let Some(ws) = app.workspace.data.as_ref() {
-            katana_ui::shell_logic::ShellLogicOps::collect_matches(
-                &ws.tree,
-                &query.to_lowercase(),
-                &[],
-                &[],
-                &ws.root,
-                false,
-                false,
-                false,
-                &mut matches,
-            );
-        }
-        app.search.results = matches;
+        apply_file_search(harness, query);
     }
+}
+
+fn apply_markdown_search(harness: &mut Harness<'_, KatanaApp>, query: &str) {
+    let app = harness.state_mut().app_state_mut();
+    app.search.md_search.query = query.to_string();
+    let workspace_root = app.workspace.data.as_ref().map(|ws| ws.root.clone());
+    app.search.md_last_params = Some((app.search.md_search.clone(), workspace_root));
+    if let Some(ws) = app.workspace.data.as_ref() {
+        app.search.md_results = katana_core::search::WorkspaceSearchOps::search_workspace(
+            ws,
+            query,
+            app.search.md_search.match_case,
+            app.search.md_search.match_word,
+            app.search.md_search.use_regex,
+            DEFAULT_SEARCH_RESULT_LIMIT,
+        );
+    } else {
+        app.search.md_results.clear();
+    }
+}
+
+fn apply_file_search(harness: &mut Harness<'_, KatanaApp>, query: &str) {
+    let app = harness.state_mut().app_state_mut();
+    app.search.file_search.query = query.to_string();
+    let mut matches = Vec::new();
+    if let Some(ws) = app.workspace.data.as_ref() {
+        katana_ui::shell_logic::ShellLogicOps::collect_matches(
+            &ws.tree,
+            &query.to_lowercase(),
+            &[],
+            &[],
+            &ws.root,
+            false,
+            false,
+            false,
+            &mut matches,
+        );
+    }
+    app.search.results = matches;
 }
 
 pub(super) fn run_document_search(
@@ -80,26 +91,54 @@ pub(super) fn run_document_search(
     pause_after_seconds: f64,
 ) -> Result<()> {
     harness.state_mut().trigger_action(AppAction::OpenDocSearch);
-    step_for_seconds(harness, recording.as_deref_mut(), 0.25)?;
+    step_for_seconds(
+        harness,
+        recording.as_deref_mut(),
+        COMMAND_PALETTE_SETTLE_SECONDS,
+    )?;
 
+    type_document_search(
+        harness,
+        recording.as_deref_mut(),
+        query,
+        keystroke_delay_seconds,
+    )?;
+    advance_document_search(harness, recording.as_deref_mut(), next_count)?;
+
+    step_for_seconds(harness, recording, pause_after_seconds)?;
+    Ok(())
+}
+
+fn type_document_search(
+    harness: &mut Harness<'_, KatanaApp>,
+    mut recording: Option<&mut ActiveRecording>,
+    query: &str,
+    delay: f64,
+) -> Result<()> {
     let mut typed = String::new();
     for ch in query.chars() {
         typed.push(ch);
-        {
-            let search = &mut harness.state_mut().app_state_mut().search;
-            search.doc_search.query = typed.clone();
-        }
+        harness.state_mut().app_state_mut().search.doc_search.query = typed.clone();
         harness
             .state_mut()
             .trigger_action(AppAction::DocSearchQueryChanged);
-        step_for_seconds(harness, recording.as_deref_mut(), keystroke_delay_seconds)?;
+        step_for_seconds(harness, recording.as_deref_mut(), delay)?;
     }
+    Ok(())
+}
 
-    for _ in 0..next_count {
+fn advance_document_search(
+    harness: &mut Harness<'_, KatanaApp>,
+    mut recording: Option<&mut ActiveRecording>,
+    count: u32,
+) -> Result<()> {
+    for _ in 0..count {
         harness.state_mut().trigger_action(AppAction::DocSearchNext);
-        step_for_seconds(harness, recording.as_deref_mut(), 0.25)?;
+        step_for_seconds(
+            harness,
+            recording.as_deref_mut(),
+            COMMAND_PALETTE_SETTLE_SECONDS,
+        )?;
     }
-
-    step_for_seconds(harness, recording, pause_after_seconds)?;
     Ok(())
 }

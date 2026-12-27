@@ -8,24 +8,7 @@ use super::*;
 impl Execution<'_> {
     pub(super) fn browser_input(&mut self, action: &UiAction) -> Result<bool> {
         match action {
-            UiAction::PressKey {
-                key,
-                wait_seconds,
-                wait_for_html_frame,
-            } => {
-                let key = screenshot_key(key)?;
-                if *wait_for_html_frame {
-                    press_key_and_wait_for_html_frames(
-                        &mut self.harness,
-                        self.recording.as_mut(),
-                        key,
-                        *wait_seconds,
-                    )?;
-                } else {
-                    press_key(&mut self.harness, key);
-                    step_for_seconds(&mut self.harness, self.recording.as_mut(), *wait_seconds)?;
-                }
-            }
+            UiAction::PressKey { .. } => self.press_browser_key(action)?,
             UiAction::BurstHtmlInput {
                 count,
                 timeout_seconds,
@@ -40,5 +23,29 @@ impl Execution<'_> {
             _ => bail!("invalid action for browser_input"),
         }
         Ok(true)
+    }
+
+    fn press_browser_key(&mut self, action: &UiAction) -> Result<()> {
+        let UiAction::PressKey {
+            key,
+            wait_seconds,
+            wait_for_html_frame,
+        } = action
+        else {
+            bail!("invalid action for press_browser_key");
+        };
+        let key = screenshot_key(key)?;
+        if *wait_for_html_frame {
+            press_key_and_wait_for_html_frames(
+                &mut self.harness,
+                self.recording.as_mut(),
+                key,
+                *wait_seconds,
+            )?;
+        } else {
+            press_key(&mut self.harness, key);
+            step_for_seconds(&mut self.harness, self.recording.as_mut(), *wait_seconds)?;
+        }
+        Ok(())
     }
 }

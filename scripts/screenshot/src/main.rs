@@ -28,6 +28,10 @@ struct Cli {
 }
 
 fn main() -> Result<()> {
+    run(Cli::parse())
+}
+
+fn initialize_logging() {
     let default_filter = tracing_subscriber::EnvFilter::new(
         "katana_ui=info,katana_core=info,katana_document_viewer=info",
     );
@@ -36,37 +40,28 @@ fn main() -> Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or(default_filter),
         )
         .try_init();
-    let cli = Cli::parse();
     println!("[katana-screenshot] execution_mode=in_process; packaged_binary_tested=false");
+}
 
-    let request_path = cli
-        .request
-        .canonicalize()
-        .with_context(|| format!("request file not found: {}", cli.request.display()))?;
-
-    let req = request::load(&request_path)?;
-
-    std::fs::create_dir_all(&cli.output)
-        .with_context(|| format!("cannot create output dir: {}", cli.output.display()))?;
-    let output_dir = cli.output.canonicalize()?;
-
+fn run(cli: Cli) -> Result<()> {
+    initialize_logging();
+    let (req, output_dir) = load_request(&cli)?;
     println!("[katana-screenshot] request: {}", req.name);
     println!("[katana-screenshot] output:  {}", output_dir.display());
 
     let tmp_dir = tempfile::Builder::new()
         .prefix("katana-screenshot-")
-        // WHY: KatanA は workspace 復元時に system temp 配下を意図的に除外する。
+        /* WHY: KatanA は workspace 復元時に system temp 配下を意図的に除外する。 */
         .tempdir_in(&output_dir)?;
-    let fixture_env = fixture::setup(&req.fixture, tmp_dir.path())?;
+    let fixture_env = fixture::FixtureEnv::setup(&req.fixture, tmp_dir.path())?;
 
-    executor_harness::run(
-        &req.steps,
-        &req.fixture,
-        &fixture_env.config_dir,
-        fixture_env.workspace_dir.as_deref(),
-        &output_dir,
-        cli.memory_diagnostics,
-    )?;
+    executor_harness::ScreenshotRun {
+        request: &req,
+        fixture_env: &fixture_env,
+        output_dir: &output_dir,
+        memory_diagnostics: cli.memory_diagnostics,
+    }
+    .run()?;
 
     println!("[katana-screenshot] done");
     Ok(())
@@ -124,4 +119,19 @@ mod tests {
         .expect("memory diagnostics flag should parse");
         assert!(cli.memory_diagnostics);
     }
+}
+
+fn load_request(cli: &Cli) -> Result<(request::Request, PathBuf)> {
+    let request_path = cli
+        .request
+        .canonicalize()
+        .with_context(|| format!("request file not found: {}", cli.request.display()))?;
+
+    let req = request::Request::load(&request_path)?;
+
+    std::fs::create_dir_all(&cli.output)
+        .with_context(|| format!("cannot create output dir: {}", cli.output.display()))?;
+    let output_dir = cli.output.canonicalize()?;
+
+    Ok((req, output_dir))
 }

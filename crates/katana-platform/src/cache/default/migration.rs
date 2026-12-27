@@ -44,15 +44,22 @@ impl DefaultCacheService {
     }
 
     fn migrate_legacy_json(old_json_path: &std::path::Path, kv_dir: &std::path::Path) {
-        if !old_json_path.exists() {
-            return;
-        }
-        match Self::load_legacy_persistent(old_json_path) {
-            Some(old_data) => Self::write_legacy_entries(old_json_path, kv_dir, old_data.entries),
-            None => {
-                /* WHY: Unparseable legacy JSON is treated as corrupted and removed to allow a clean start. */
-                let _ = std::fs::remove_file(old_json_path);
+        match crate::stored_file::StoredFile::json::<PersistentData>(old_json_path) {
+            Ok(Some(old_data)) => {
+                Self::write_legacy_entries(old_json_path, kv_dir, old_data.entries)
             }
+            Ok(None) => (),
+            Err(error) if error.is::<serde_json::Error>() => {
+                tracing::warn!(%error,"Removing malformed legacy cache");
+                Self::remove_legacy(old_json_path);
+            }
+            Err(error) => tracing::error!(%error,"Cannot read legacy cache, preserving it"),
+        }
+    }
+
+    fn remove_legacy(path: &std::path::Path) {
+        if let Err(error) = std::fs::remove_file(path) {
+            tracing::warn!(%error,?path,"Cannot remove legacy cache");
         }
     }
 
@@ -74,16 +81,17 @@ impl DefaultCacheService {
             let Some(file_name) = key.target_filename() else {
                 continue;
             };
-            let Ok(json) = serde_json::to_string_pretty(&env) else {
-                continue;
-            };
-            if write_entry_file(kv_dir, &file_name, json).is_err() {
+            let written = serde_json::to_string_pretty(&env)
+                .map_err(std::io::Error::other)
+                .and_then(|json| write_entry_file(kv_dir, &file_name, json));
+            if let Err(error) = written {
+                tracing::error!(%error, "Cannot migrate cache entry");
                 failure = true;
             }
         }
         if !failure {
             /* WHY: Only delete the legacy file after all IO succeeded to avoid data loss on partial migration. */
-            let _ = std::fs::remove_file(old_json_path);
+            Self::remove_legacy(old_json_path);
         }
     }
 
@@ -113,11 +121,14 @@ impl DefaultCacheService {
         if inner_path.extension().and_then(|s| s.to_str()) != Some("json") {
             return;
         }
-        let Ok(json) = std::fs::read_to_string(&inner_path) else {
-            return;
-        };
-        let Ok(env) = serde_json::from_str::<PersistentEntryEnvelope>(&json) else {
-            return;
+        let env = match crate::stored_file::StoredFile::json::<PersistentEntryEnvelope>(&inner_path)
+        {
+            Ok(Some(env)) => env,
+            Ok(None) => return,
+            Err(error) => {
+                tracing::warn!(%error,path=?inner_path,"Cannot restore cache entry");
+                return;
+            }
         };
         if Self::is_stale_mermaid(&env) {
             let _ = std::fs::remove_file(&inner_path);
@@ -160,10 +171,5 @@ impl DefaultCacheService {
             return false;
         }
         std::fs::rename(inner_path, &canonical_path).is_ok()
-    }
-
-    pub(super) fn load_legacy_persistent(path: &std::path::Path) -> Option<PersistentData> {
-        let json_str = std::fs::read_to_string(path).ok()?;
-        serde_json::from_str(&json_str).ok()
     }
 }

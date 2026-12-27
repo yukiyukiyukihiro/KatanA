@@ -36,6 +36,27 @@ pub(super) fn assert_runtime_snapshot(
         .observed
         .document
         .saturating_sub(baseline.observed.document);
+    validate_progress(
+        baseline,
+        current,
+        expected,
+        rss_delta_kib,
+        ui_frame_delta,
+        html_frame_delta,
+        document_frame_delta,
+    )?;
+    validate_resource_bounds(current, expected)
+}
+
+fn validate_progress(
+    baseline: &RuntimeSnapshot,
+    current: &RuntimeSnapshot,
+    expected: &crate::request::AssertRuntimeSnapshotStep,
+    rss_delta_kib: u64,
+    ui_frame_delta: u64,
+    html_frame_delta: u64,
+    document_frame_delta: u64,
+) -> Result<()> {
     ensure!(
         rss_delta_kib <= expected.max_rss_delta_kib,
         "RSS delta exceeded runtime budget: {rss_delta_kib} KiB > {} KiB; baseline={baseline:?}, current={current:?}",
@@ -62,6 +83,13 @@ pub(super) fn assert_runtime_snapshot(
             "document lifecycle resources remain after preview removal: current={current:?}"
         );
     }
+    Ok(())
+}
+
+fn validate_resource_bounds(
+    current: &RuntimeSnapshot,
+    expected: &crate::request::AssertRuntimeSnapshotStep,
+) -> Result<()> {
     ensure!(
         current.previews <= expected.max_previews
             && current.html_surfaces <= expected.max_html_surfaces
@@ -114,16 +142,33 @@ pub(super) fn current_office_worker_count() -> Result<usize> {
         "ps failed while enumerating Office workers"
     );
     let stdout = String::from_utf8(output.stdout).context("ps worker output was not UTF-8")?;
-    Ok(stdout
-        .lines()
-        .filter_map(|line| {
-            let mut fields = line.split_whitespace();
-            let parent = fields.next()?.parse::<u32>().ok()?;
-            let command = fields.next()?;
-            Some(parent == process_id && command.contains("kdv-office-worker"))
-        })
-        .filter(|matches| *matches)
-        .count())
+    count_office_workers(&stdout, process_id)
+}
+
+#[cfg(unix)]
+fn count_office_workers(stdout: &str, process_id: u32) -> Result<usize> {
+    let mut count = 0;
+    for row in stdout.lines().map(str::trim).filter(|row| !row.is_empty()) {
+        let (ppid, command) = row
+            .split_once(char::is_whitespace)
+            .context("missing command in ps output")?;
+        let parent = ppid
+            .parse::<u32>()
+            .context("invalid parent process id in ps output")?;
+        if parent == process_id && command.contains("kdv-office-worker") {
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn worker_count_requires_valid_rows_and_matches_paths_with_spaces() {
+    let rows = " 21 /A Folder/kdv-office-worker\n 22 kdv-office-worker\n 21 other";
+    assert_eq!(count_office_workers(rows, 21).unwrap(), 1);
+    assert!(count_office_workers("bad process", 21).is_err());
+    assert!(count_office_workers("21", 21).is_err());
 }
 
 #[cfg(not(unix))]

@@ -30,7 +30,7 @@ pub(super) fn assert_html_browser_origin(
         }
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 
@@ -61,7 +61,7 @@ pub(super) fn assert_html_browser_frame_contains_rgb(
         }
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 
@@ -85,21 +85,16 @@ pub(super) fn assert_http_requests(
             return Ok(());
         }
         if Instant::now() >= deadline {
-            let app = harness.state_mut();
-            let pending = format!("{:?}", app.pending_action_for_test());
-            let url_tab = &app.app_state_for_test().url_tab;
-            let url_loading = url_tab.is_loading;
-            let url_input = &url_tab.input;
-            let url_error = &url_tab.last_error;
-            let active_path = app.app_state_for_test().active_path();
-            bail!(
-                "fixture HTTP requests are missing {missing:?} after {:.2}s; received {actual:?}; pending_action={pending}; url_loading={url_loading}; url_input={url_input:?}; url_error={url_error:?}; active_path={active_path:?}",
+            return Err(http_request_timeout(
+                harness,
+                missing,
+                actual,
                 assertion.timeout_seconds,
-            );
+            ));
         }
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
 }
 
@@ -122,21 +117,8 @@ pub(super) fn wait_for_browser_scroll(
     const SCROLL_TOLERANCE: f32 = 1.0;
     let deadline = async_assert_deadline(SCROLL_TIMEOUT_SECONDS)?;
     loop {
-        let (scroll_y, content_height) = harness
-            .state_mut()
-            .html_browser_frame_scroll_metrics_for_test()
-            .context("expected HTML browser scroll metrics")?;
-        let viewport_height = harness
-            .state_mut()
-            .html_browser_frame_viewport_for_test()
-            .context("expected HTML browser viewport while waiting for scroll")?
-            .1;
-        let max_scroll = (content_height - viewport_height).max(0.0);
-        let expected = match direction {
-            ScrollDirection::Down => (initial_scroll + pixels).min(max_scroll),
-            ScrollDirection::Up => (initial_scroll - pixels).max(0.0),
-            ScrollDirection::Left | ScrollDirection::Right => initial_scroll,
-        };
+        let (scroll_y, max_scroll) = browser_scroll_state(harness)?;
+        let expected = expected_scroll(initial_scroll, pixels, direction, max_scroll);
         if (scroll_y - expected).abs() <= SCROLL_TOLERANCE {
             println!("  HTML browser scroll settled: {scroll_y:.2}/{max_scroll:.2}");
             return Ok(());
@@ -148,14 +130,53 @@ pub(super) fn wait_for_browser_scroll(
         }
         harness.step();
         maybe_capture_recording_frame(harness, recording.as_deref_mut())?;
-        sleep_frame(60.0);
+        sleep_frame(POLLING_FPS);
     }
+}
+
+fn browser_scroll_state(harness: &mut Harness<'_, KatanaApp>) -> Result<(f32, f32)> {
+    let (scroll_y, content_height) = harness
+        .state_mut()
+        .html_browser_frame_scroll_metrics_for_test()
+        .context("expected HTML browser scroll metrics")?;
+    let viewport_height = harness
+        .state_mut()
+        .html_browser_frame_viewport_for_test()
+        .context("expected HTML browser viewport while waiting for scroll")?
+        .1;
+    Ok((scroll_y, (content_height - viewport_height).max(0.0)))
+}
+
+fn expected_scroll(initial: f32, pixels: f32, direction: ScrollDirection, max: f32) -> f32 {
+    match direction {
+        ScrollDirection::Down => (initial + pixels).min(max),
+        ScrollDirection::Up => (initial - pixels).max(0.0),
+        ScrollDirection::Left | ScrollDirection::Right => initial,
+    }
+}
+
+fn http_request_timeout(
+    harness: &mut Harness<'_, KatanaApp>,
+    missing: Vec<String>,
+    actual: Vec<String>,
+    timeout_seconds: f64,
+) -> anyhow::Error {
+    let app = harness.state_mut();
+    let pending = format!("{:?}", app.pending_action_for_test());
+    let url_tab = &app.app_state_for_test().url_tab;
+    anyhow::anyhow!(
+        "fixture HTTP requests are missing {missing:?} after {timeout_seconds:.2}s; received {actual:?}; pending_action={pending}; url_loading={}; url_input={:?}; url_error={:?}; active_path={:?}",
+        url_tab.is_loading,
+        url_tab.input,
+        url_tab.last_error,
+        app.app_state_for_test().active_path()
+    )
 }
 
 pub(super) fn assert_html_browser_viewport_matches_display_rect(
     harness: &mut Harness<'_, KatanaApp>,
 ) -> Result<()> {
-    harness.run_steps(120);
+    harness.run_steps(FRAME_ASSERTION_COUNT);
     let app = harness.state_mut();
     let display = app
         .html_browser_display_rect_for_test()

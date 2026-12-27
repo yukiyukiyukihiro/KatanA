@@ -3,6 +3,10 @@ use std::collections::HashMap;
 
 use crate::capture::PngBounds;
 
+pub(crate) const RGB_CHANNELS: usize = 3;
+const DEFAULT_VIEWPORT_WIDTH: f32 = 1728.0;
+const DEFAULT_VIEWPORT_HEIGHT: f32 = 1117.0;
+
 #[derive(Debug, Deserialize)]
 pub struct Request {
     pub schema_version: String,
@@ -136,7 +140,7 @@ impl LaunchStep {
                 self.viewport
                     .map(|viewport| (viewport.width as f32, viewport.height as f32))
             })
-            .unwrap_or((1728.0, 1117.0)))
+            .unwrap_or((DEFAULT_VIEWPORT_WIDTH, DEFAULT_VIEWPORT_HEIGHT)))
     }
 }
 
@@ -162,7 +166,7 @@ pub struct AssertScreenshotChangedStep {
 #[derive(Debug, Deserialize)]
 pub struct AssertScreenshotContainsRgbStep {
     pub screenshot: String,
-    pub rgb: [u8; 3],
+    pub rgb: [u8; RGB_CHANNELS],
     #[serde(default)]
     pub tolerance: u8,
     pub min_pixels: u64,

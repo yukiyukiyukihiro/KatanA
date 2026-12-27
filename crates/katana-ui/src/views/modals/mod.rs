@@ -1,5 +1,4 @@
 #![allow(unused_imports)]
-#![allow(dead_code)]
 use crate::Icon;
 use crate::app_state::{AppAction, AppState};
 use crate::shell::KatanaApp;

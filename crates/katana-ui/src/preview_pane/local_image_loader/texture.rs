@@ -4,13 +4,25 @@ use std::sync::atomic::Ordering;
 
 impl LocalImageLoader {
     pub(crate) fn set_repaint_context(&self, context: &egui::Context) {
-        let Ok(mut repaint_context) = self.inner.repaint_context.lock() else {
+        let Some(mut repaint_context) = self.inner.access(&self.inner.repaint_context) else {
             return;
         };
         *repaint_context = Some(context.clone());
     }
 
     pub(crate) fn texture(
+        &self,
+        ctx: &egui::Context,
+        path: &Path,
+        background: egui::Color32,
+        id: usize,
+    ) -> LocalTextureStatus {
+        self.inner.checked(LocalTextureStatus::Failed, || {
+            self.request_texture(ctx, path, background, id)
+        })
+    }
+
+    fn request_texture(
         &self,
         ctx: &egui::Context,
         path: &Path,
@@ -40,12 +52,12 @@ impl LocalImageLoader {
     }
 
     fn cached_texture(&self, key: &RequestKey) -> Option<super::LocalImageTexture> {
-        let cache = self.inner.cache.lock().ok()?;
+        let cache = self.inner.access(&self.inner.cache)?;
         cache.textures.get(key).cloned()
     }
 
     fn active_texture(&self, key: &RequestKey) -> Option<super::LocalImageTexture> {
-        let mut cache = self.inner.cache.lock().ok()?;
+        let mut cache = self.inner.access(&self.inner.cache)?;
         let (texture, seen) = cache.active_textures.get_mut(key)?;
         *seen = self.inner.active_frame.load(Ordering::Acquire);
         Some(texture.clone())

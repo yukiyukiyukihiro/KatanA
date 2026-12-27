@@ -142,17 +142,14 @@ impl<'a> ExplorerContent<'a> {
         }
     }
 
-    #[allow(dead_code)]
     pub(crate) fn format_workspace_markdown_action(ws_root: &std::path::Path) -> AppAction {
         AppAction::FormatWorkspaceMarkdown(ws_root.to_path_buf())
     }
 
-    #[allow(dead_code)]
     pub(crate) fn new_workspace_root_file_action(ws_root: &std::path::Path) -> AppAction {
         AppAction::RequestNewFile(ws_root.to_path_buf())
     }
 
-    #[allow(dead_code)]
     pub(crate) fn new_workspace_root_directory_action(ws_root: &std::path::Path) -> AppAction {
         AppAction::RequestNewDirectory(ws_root.to_path_buf())
     }

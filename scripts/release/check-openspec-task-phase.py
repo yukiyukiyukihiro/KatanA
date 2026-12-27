@@ -12,7 +12,15 @@ from pathlib import Path
 
 V51 = ("0.22.51", "v0-22-51-dependency-refresh")
 V52 = ("0.22.52", "v0-22-52-release-backlog")
+V53 = ("0.22.53", "v0-22-53-repair-fullscreen-sidebar-html-scroll")
 PHASE_ALLOWLISTS = {
+    V53: {
+        "strict": set(),
+        # 公開元と実際の配布物の照合は、公開が完了するまで記録できない。
+        "pr-bootstrap": {"3.2"},
+        "release-artifact-pending": {"3.2"},
+        "post-release-evidence": set(),
+    },
     V52: {
         "strict": set(),
         "pr-bootstrap": {"4.1", "4.2", "4.3", "4.4"},
@@ -99,6 +107,8 @@ def validate_refresh(tasks: Path, parser: argparse.ArgumentParser, binding=V51) 
     required.update(f"4.{index}" for index in range(1, 12))
     if binding == V52:
         required = {"1.1", "1.2", "3.1"} | {f"2.{i}" for i in range(1, 10)} | {f"4.{i}" for i in range(1, 5)}
+    if binding == V53:
+        required = {"1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "2.3", "3.1", "3.2"}
     seen = set()
     for line in tasks.read_text(encoding="utf-8").splitlines():
         match = re.match(r"^\s*-\s*\[([^\]])\]\s+(?:(\d+\.\d+)\b)?", line)
@@ -136,7 +146,7 @@ def main() -> int:
     if tasks_path.resolve() != expected_tasks.resolve():
         parser.error("phase exceptions are restricted to the canonical tasks.md path")
 
-    if binding in (V51, V52):
+    if binding in (V51, V52, V53):
         if args.mode == "post-release-evidence" and not expected_tasks.exists():
             from archive_51 import published_tasks
 

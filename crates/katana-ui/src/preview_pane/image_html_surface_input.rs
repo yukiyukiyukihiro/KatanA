@@ -2,6 +2,9 @@ use super::{HtmlBrowserSurface, frame_position, frame_scroll_delta};
 use eframe::egui::{self, Vec2};
 use katana_document_viewer::browser_session::HtmlBrowserInput;
 
+#[path = "image_html_surface_scroll.rs"]
+pub(super) mod scroll;
+
 impl HtmlBrowserSurface {
     pub(super) fn forward_input(
         &mut self,
@@ -131,16 +134,8 @@ impl HtmlBrowserSurface {
     }
 
     fn forward_scroll(&mut self, ui: &egui::Ui, rect: egui::Rect, response: &egui::Response) {
-        if !response.hovered() {
-            return;
-        }
-
-        let delta = ui.input_mut(|input| {
-            let delta = input.smooth_scroll_delta;
-            /* WHY: HTML側で滑らかなスクロール残量を消費し、外側のeguiが二重適用しないようにするため。 */
-            input.smooth_scroll_delta = Vec2::ZERO;
-            delta
-        });
+        let hovered = response.hovered();
+        let delta = ui.input_mut(|state| self.scroll_gesture.take_browser_scroll(state, hovered));
         if delta == Vec2::ZERO {
             return;
         }

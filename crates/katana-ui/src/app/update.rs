@@ -1,5 +1,4 @@
 #![allow(unused_imports)]
-#![allow(dead_code)]
 #[path = "update_helpers.rs"]
 mod update_helpers;
 

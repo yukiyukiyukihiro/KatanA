@@ -1,0 +1,56 @@
+{
+  "schema_version": "1",
+  "name": "document-evidence",
+  "steps": [
+    {
+      "type": "open_file",
+      "file_name": "representative.xlsx",
+      "wait_seconds": 30.0,
+      "wait_for_document_frame": true,
+      "max_first_frame_seconds": 10.0,
+      "expected_document_format": "xlsx",
+      "expected_document_item_count": 2,
+      "expected_document_node_kind": "Grid"
+    },
+    {
+      "type": "action",
+      "action": {
+        "document_next": {
+          "timeout_seconds": 10.0
+        }
+      }
+    },
+    {
+      "type": "action",
+      "action": {
+        "open_fixture_document_url": {
+          "path": "/documents/representative.pdf",
+          "timeout_seconds": 20.0,
+          "expected_document_format": "pdf",
+          "expected_document_item_count": 13,
+          "expected_document_node_kind": "Page"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "action": {
+        "open_fixture_document_error_url": {
+          "path": "/documents/engine-failure.pdf",
+          "timeout_seconds": 10.0,
+          "expected_error_contains": "Layer: KDV worker"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "action": {
+        "open_fixture_url": {
+          "path": "/oversized.pdf",
+          "wait_seconds": 10.0,
+          "expected_error_contains": "limit is 268435456 bytes"
+        }
+      }
+    }
+  ]
+}

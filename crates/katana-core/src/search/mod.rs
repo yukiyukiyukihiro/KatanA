@@ -43,8 +43,12 @@ impl WorkspaceSearchOps {
         limit: usize,
         results: &mut Vec<SearchResult>,
     ) {
-        let Ok(content) = std::fs::read_to_string(file_path) else {
-            return;
+        let content = match std::fs::read_to_string(file_path) {
+            Ok(content) => content,
+            Err(error) => {
+                tracing::warn!(%error, path=?file_path,"Cannot search workspace file");
+                return;
+            }
         };
         for (line_idx, line) in content.lines().enumerate() {
             if results.len() >= limit {

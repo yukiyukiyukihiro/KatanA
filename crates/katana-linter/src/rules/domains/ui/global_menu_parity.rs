@@ -1,5 +1,5 @@
 use crate::Violation;
-use crate::utils::LinterParserOps;
+use crate::utils::{LinterParserOps, LinterSourceOps};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
@@ -43,18 +43,22 @@ pub struct GlobalMenuParityOps;
 
 impl GlobalMenuParityOps {
     pub fn lint(workspace_root: &Path) -> Vec<Violation> {
-        let global_menu_paths = Self::global_menu_paths(workspace_root);
+        let global_menu_paths = match Self::global_menu_paths(workspace_root) {
+            Ok(paths) => paths,
+            Err(error) => return vec![error],
+        };
         let native_menu_path = workspace_root.join("crates/katana-ui/src/native_menu/mod.rs");
 
         if global_menu_paths.is_empty() {
             return vec![];
         }
-        let Some(native_actions) = Self::collect_actions(std::slice::from_ref(&native_menu_path))
-        else {
-            return vec![];
+        let native_actions = match Self::collect_actions(std::slice::from_ref(&native_menu_path)) {
+            Ok(actions) => actions,
+            Err(errors) => return errors,
         };
-        let Some(global_actions) = Self::collect_actions(&global_menu_paths) else {
-            return vec![];
+        let global_actions = match Self::collect_actions(&global_menu_paths) {
+            Ok(actions) => actions,
+            Err(errors) => return errors,
         };
 
         Self::build_violations(
@@ -65,15 +69,15 @@ impl GlobalMenuParityOps {
         )
     }
 
-    fn collect_actions(paths: &[PathBuf]) -> Option<HashSet<String>> {
+    fn collect_actions(paths: &[PathBuf]) -> Result<HashSet<String>, Vec<Violation>> {
         let mut visitor = AppActionVisitor {
             actions: HashSet::new(),
         };
         for path in paths {
-            let ast = LinterParserOps::parse_file(path).ok()?;
+            let ast = LinterParserOps::parse_file(path)?;
             visitor.visit_file(&ast);
         }
-        Some(visitor.actions)
+        Ok(visitor.actions)
     }
 
     fn build_violations(
@@ -122,18 +126,25 @@ impl GlobalMenuParityOps {
         (global_only, native_only)
     }
 
-    fn global_menu_paths(workspace_root: &Path) -> Vec<PathBuf> {
+    fn global_menu_paths(workspace_root: &Path) -> Result<Vec<PathBuf>, Violation> {
         let app_frame_dir = workspace_root.join("crates/katana-ui/src/views/app_frame");
-        let Ok(entries) = std::fs::read_dir(app_frame_dir) else {
-            return vec![];
-        };
-        let mut paths: Vec<_> = entries
-            .flatten()
-            .map(|entry| entry.path())
+        let entries = LinterSourceOps::read_dir(&app_frame_dir)?;
+        let mut paths = Vec::new();
+        for entry in entries {
+            paths.push(
+                entry
+                    .map_err(|error| {
+                        LinterSourceOps::missing(app_frame_dir.clone(), error.to_string())
+                    })?
+                    .path(),
+            );
+        }
+        let mut paths: Vec<_> = paths
+            .into_iter()
             .filter(|path| Self::is_global_menu_module(path))
             .collect();
         paths.sort();
-        paths
+        Ok(paths)
     }
 
     fn is_global_menu_module(path: &Path) -> bool {

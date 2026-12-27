@@ -7,10 +7,8 @@ impl LinterParserOps {
     pub fn has_cfg_test_attr(attrs: &[syn::Attribute]) -> bool {
         attrs.iter().any(|attr| {
             if attr.path().is_ident("cfg") {
-                let Ok(syn::Meta::Path(path)) = attr.parse_args::<syn::Meta>() else {
-                    return false;
-                };
-                return path.is_ident("test");
+                return matches!(&attr.meta, syn::Meta::List(list)
+                    if list.tokens.to_string() == "test");
             }
             attr.path().is_ident("test")
         })

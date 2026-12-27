@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 set -euo pipefail
 
 source "${0:A:h}/clear-git-environment.zsh"
@@ -25,11 +25,8 @@ fi
 # Strip leading 'v' if present
 VERSION="${VERSION#v}"
 if [[ -z "$TASK_GATE_MODE" ]]; then
-    if [[ "$VERSION" == "0.22.42" ]]; then
-        TASK_GATE_MODE="automated-release"
-    else
-        TASK_GATE_MODE="strict"
-    fi
+    TASK_GATE_MODE="strict"
+    if [[ "$VERSION" == "0.22.42" ]]; then TASK_GATE_MODE="automated-release"; fi
 fi
 
 header "Preflight checks for v${VERSION}"
@@ -44,7 +41,6 @@ python3 -B scripts/release/test-classify-release-change.py
 python3 -B scripts/release/test-release-control-gate.py
 python3 -B scripts/release/test_ci_run_receipt.py
 python3 -B scripts/release/test_cleanup_opt_in.py
-python3 -B scripts/release/test_check_openspec_phase_47.py
 python3 -B scripts/release/test_publication_records_47.py
 python3 -B scripts/release/test-postpublication-source-binding.py
 python3 -B scripts/release/test-postpublication-run-admission.py
@@ -53,6 +49,7 @@ python3 scripts/release/test-commit-issue-reference.py
 python3 scripts/release/test-issue-reference-live.py
 # WHY: 初回ビルドを実行時間の上限に含めず、既存の判定処理だけを30秒で検査する。
 cargo build --locked --offline --quiet -p katana-linter --bin dependency-contract
+# WHY: 版ごとの OpenSpec 試験はこの探索で一度ずつ実行し、旧候補のファイル名を残さない。
 python3 -m unittest discover -s scripts/release -p 'test_*.py'
 success "Release flow ownership contract is enforced."
 
@@ -86,6 +83,7 @@ success "Multi-format document ownership and packaging contract is enforced."
 # 6. Published renderer dependency graph
 info "6/14 Verifying published renderer dependency graph..."
 python3 scripts/release/test-render-dependency-contract.py
+python3 -B scripts/release/test_split_renderer.py
 python3 scripts/release/check-render-dependency-contract.py
 success "Renderer dependencies are registry-published, exact, and use one V8 runtime."
 
@@ -167,9 +165,10 @@ if [[ "$VERSION" == "0.22.47" ]]; then
         exit 1
     fi
 fi
-if [[ "$VERSION" == "0.22.51" || "$VERSION" == "0.22.52" ]]; then
+if [[ "$VERSION" == "0.22.51" || "$VERSION" == "0.22.52" || "$VERSION" == "0.22.53" ]]; then
     CHANGE_NAME=v0-22-51-dependency-refresh
     if [[ "$VERSION" == "0.22.52" ]]; then CHANGE_NAME=v0-22-52-release-backlog; fi
+    if [[ "$VERSION" == "0.22.53" ]]; then CHANGE_NAME=v0-22-53-repair-fullscreen-sidebar-html-scroll; fi
     if [[ ! -f "openspec/changes/$CHANGE_NAME/tasks.md" ]]; then
         [[ "$TASK_GATE_MODE" == "post-release-evidence" ]] || { error "Missing v$VERSION tasks."; exit 1; }
         python3 -B scripts/release/check-openspec-task-phase.py "$VERSION" "$CHANGE_NAME" \
@@ -182,7 +181,7 @@ for CHANGE_DIR in openspec/changes/v${VERSION_DASHED}-*(N); do
     case "$TASK_GATE_MODE:$CHANGE_NAME" in
         strict:v0-22-43-document-ui-regressions|strict:v0-22-44-document-loading-input-regressions|\
         strict:v0-22-45-update-storage-preflight|strict:v0-22-45-build-identity|\
-        strict:v0-22-46-startup-png-regex|strict:v0-22-47-katana-contained-fixes|strict:v0-22-51-*|strict:v0-22-52-*) ;;
+        strict:v0-22-46-startup-png-regex|strict:v0-22-47-katana-contained-fixes|strict:v0-22-51-*|strict:v0-22-52-*|strict:v0-22-53-*) ;;
         strict:*)
             python3 scripts/release/check-openspec-task-completion.py "$CHANGE_DIR/tasks.md" || exit 1
             success "OpenSpec change '$CHANGE_NAME' satisfies the strict task gate."

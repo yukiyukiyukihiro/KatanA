@@ -1,4 +1,4 @@
-use crate::shell::TREE_ROW_HEIGHT;
+use super::entry_row::EntryRow;
 use crate::shell_ui::TreeRenderContext;
 use eframe::egui;
 
@@ -28,33 +28,23 @@ impl<'a, 'b, 'c> FileEntryNode<'a, 'b, 'c> {
         } else {
             ui.visuals().text_color()
         };
-        let (full_rect, resp, is_dragged) = Self::row_response(ui);
+        let row = EntryRow::allocate(ui);
         let icon = self.icon();
-        let drag_target_dir = self.drag(ui, &resp, full_rect, icon, is_dragged, accessible_label);
-        if ui.is_rect_visible(full_rect) {
+        let drag_target_dir = self.drag(ui, &row, icon, accessible_label);
+        if ui.is_rect_visible(row.rect) {
             crate::views::panels::explorer::file_entry_paint::FileEntryPaintOps::paint_background(
-                ui, full_rect, is_dragged, is_active,
+                ui,
+                row.rect,
+                row.dragged,
+                is_active,
             );
             crate::views::panels::explorer::file_entry_paint::FileEntryPaintOps::paint_row_content(
-                ui, full_rect, self.ctx, name, icon, text_color, is_active,
+                ui, row.rect, self.ctx, name, icon, text_color, is_active,
             );
         }
 
-        self.interact(&resp);
-        self.paint_target(ui, &resp, full_rect, is_dragged, drag_target_dir);
-    }
-    fn row_response(ui: &mut egui::Ui) -> (egui::Rect, egui::Response, bool) {
-        let (full_rect, mut resp) = ui.allocate_at_least(
-            egui::vec2(ui.available_width(), TREE_ROW_HEIGHT),
-            egui::Sense::click_and_drag(),
-        );
-        let is_dragged = ui.ctx().is_being_dragged(resp.id);
-        resp = if is_dragged {
-            resp.on_hover_cursor(egui::CursorIcon::Grabbing)
-        } else {
-            resp.on_hover_cursor(egui::CursorIcon::Grab)
-        };
-        (full_rect, resp, is_dragged)
+        self.interact(&row.response);
+        self.paint_target(ui, &row, drag_target_dir);
     }
     fn name(&self) -> String {
         let path = self.path;
@@ -80,13 +70,12 @@ impl<'a, 'b, 'c> FileEntryNode<'a, 'b, 'c> {
     fn drag(
         &self,
         ui: &mut egui::Ui,
-        resp: &egui::Response,
-        full_rect: egui::Rect,
+        row: &EntryRow,
         icon: crate::icon::Icon,
-        is_dragged: bool,
         accessible_label: String,
     ) -> Option<std::path::PathBuf> {
         let path = self.path;
+        let resp = &row.response;
         let drag_target_dir =
             egui::DragAndDrop::payload::<std::path::PathBuf>(ui.ctx()).and_then(|source_path| {
                 crate::views::panels::explorer::drag::ExplorerDragUi::resolve_drop_target_dir(
@@ -101,12 +90,12 @@ impl<'a, 'b, 'c> FileEntryNode<'a, 'b, 'c> {
         resp.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &accessible_label)
         });
-        if resp.drag_started() || is_dragged {
+        if resp.drag_started() || row.dragged {
             crate::views::panels::explorer::drag::ExplorerDragUi::render_drag_ghost(
                 ui,
                 path,
                 false,
-                full_rect,
+                row.rect,
                 self.ctx.ws_root,
                 icon,
             );
@@ -142,23 +131,21 @@ impl<'a, 'b, 'c> FileEntryNode<'a, 'b, 'c> {
     fn paint_target(
         &self,
         ui: &mut egui::Ui,
-        resp: &egui::Response,
-        full_rect: egui::Rect,
-        is_dragged: bool,
+        row: &EntryRow,
         drag_target_dir: Option<std::path::PathBuf>,
     ) {
-        if !ui.is_rect_visible(full_rect) {
+        if !ui.is_rect_visible(row.rect) {
             return;
         }
 
         if let Some(target_dir) = drag_target_dir {
             crate::views::panels::explorer::file_entry_paint::FileEntryPaintOps::paint_drop_target(
                 ui,
-                full_rect,
+                row.rect,
                 &target_dir,
                 self.ctx,
-                resp,
-                is_dragged,
+                &row.response,
+                row.dragged,
             );
         }
     }

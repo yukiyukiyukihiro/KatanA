@@ -122,7 +122,8 @@ fn parse_frame(contents: &str) -> u64 {
     let frame = lines
         .next()
         .and_then(|line| line.strip_prefix("frame="))
-        .and_then(|frame| frame.parse().ok())
+        .expect("heartbeat frame field")
+        .parse()
         .expect("heartbeat must contain a numeric frame line");
     assert_eq!(lines.next(), None);
     frame

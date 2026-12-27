@@ -22,7 +22,11 @@ use tempfile::TempDir;
 
 const HARNESS_PIXELS_PER_POINT: f32 = 2.0;
 const DOCUMENT_SCREENSHOT_SETTLE_TIMEOUT_SECONDS: f64 = 30.0;
+mod constants;
+use constants::*;
 
+#[cfg(test)]
+mod idle_tests;
 #[cfg(test)]
 #[path = "executor_lifecycle_tests.rs"]
 mod lifecycle_tests;
@@ -141,7 +145,7 @@ mod test_access;
 #[cfg(test)]
 use test_access::*;
 mod bootstrap;
-pub use bootstrap::run;
+pub(crate) use bootstrap::ScreenshotRun;
 mod app_action;
 mod browser_assertions;
 mod browser_checks;
@@ -168,6 +172,7 @@ mod image_readiness;
 mod initial_frames;
 mod input;
 mod lifecycle;
+mod measurement;
 mod mixed_documents;
 mod navigation;
 mod open_url;

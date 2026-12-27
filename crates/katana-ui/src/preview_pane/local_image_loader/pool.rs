@@ -22,7 +22,7 @@ impl Work {
             return true;
         }
         /* WHY: ファイル更新は世代を変えないため、同じ所有者の旧版読込も取り消す。 */
-        owner.path_revisions.lock().map_or(true, |revisions| {
+        owner.access(&owner.path_revisions).is_none_or(|revisions| {
             revisions.get(&self.key.path).copied().unwrap_or(0) != self.revision
         })
     }
@@ -49,9 +49,7 @@ impl Work {
             return;
         };
         let context = owner
-            .repaint_context
-            .lock()
-            .ok()
+            .access(&owner.repaint_context)
             .and_then(|context| context.clone());
         if let Some(context) = context {
             /* WHY: poll_rendersが結果を回収する次のframeをdecode完了時に要求する。 */
@@ -65,7 +63,7 @@ impl Work {
         let Some((image, source_bytes)) = self.decode(&cancellation, trace) else {
             return;
         };
-        if cancellation.check().is_err() {
+        if cancellation.is_cancelled() {
             return;
         }
         self.publish_result(image, source_bytes);
@@ -83,7 +81,7 @@ impl Work {
         cancellation: &ReadCancellation<impl Fn() -> bool>,
         trace: Option<ImageRequestTrace>,
     ) -> Option<(Result<egui::ColorImage, String>, usize)> {
-        if cancellation.check().is_err() {
+        if cancellation.is_cancelled() {
             return None;
         }
         let image = decode::ImageDecodeOps::load_image(
@@ -95,7 +93,7 @@ impl Work {
         let source_bytes = image
             .as_ref()
             .map_or(0, |image| std::mem::size_of_val(image.pixels()));
-        if cancellation.check().is_err() {
+        if cancellation.is_cancelled() {
             return None;
         }
         let image = image.map(|image| {
@@ -137,7 +135,13 @@ impl GlobalPool {
                         work.run();
                     }
                 });
-            worker.ok().map(|_| GlobalPool { request_tx })
+            match worker {
+                Ok(_) => Some(GlobalPool { request_tx }),
+                Err(error) => {
+                    tracing::error!(%error, "Failed to start local image worker");
+                    None
+                }
+            }
         })
         .as_ref()
     }

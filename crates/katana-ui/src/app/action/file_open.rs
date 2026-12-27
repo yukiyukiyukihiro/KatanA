@@ -9,10 +9,6 @@ use super::file_open_policy as policy;
 pub(crate) struct FileOpenOps;
 
 impl FileOpenOps {
-    pub(crate) fn supported_extensions(app: &KatanaApp) -> Vec<String> {
-        policy::supported_extensions(app)
-    }
-
     pub(crate) fn dialog_extensions(app: &KatanaApp) -> Vec<String> {
         policy::dialog_extensions(app)
     }
@@ -119,7 +115,7 @@ mod tests {
     #[test]
     fn supported_extensions_include_html_and_binary_documents() {
         let app = make_app();
-        let extensions = FileOpenOps::supported_extensions(&app);
+        let extensions = policy::supported_extensions(&app);
 
         assert!(extensions.iter().any(|ext| ext == "html"));
         assert!(extensions.iter().any(|ext| ext == "htm"));

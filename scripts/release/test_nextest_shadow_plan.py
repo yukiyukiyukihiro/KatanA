@@ -22,7 +22,7 @@ class NextestShadowPlanTests(unittest.TestCase):
     def test_phase_plan_uses_one_isolated_target(self):
         plans = phase_plan(ROOT, Path("/tmp/shadow"))
         self.assertEqual({item["target_dir"] for item in plans}, {"/tmp/shadow/coverage-target"})
-        self.assertEqual(VERSION, "0.9.148")
+        self.assertEqual(VERSION, "0.9.154")
 
     def test_integration_skip_is_command_level_and_serial_has_one_thread(self):
         plans = {item["phase"]: item["argv"] for item in phase_plan(ROOT, Path("/tmp/shadow"))}

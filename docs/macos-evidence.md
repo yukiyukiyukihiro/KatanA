@@ -26,6 +26,9 @@ Windows と Linux のテスト、依存監査、CodeQL、配布物の作成・�
 
 ## 検査を更新するとき
 
-検証した環境は macOS 27 arm64、Rust stable 1.100.1、カバレッジ用 1.99.1 と llvm-tools-preview、cargo-llvm-cov 0.9.1、cargo-sweep 0.8.0、Python 3.14、just 1.59.0。git、gh、rtk、Bun と通常の開発環境も必要。
+検査環境は macOS 27 arm64、Rust stable、カバレッジ用 1.99.1 と llvm-tools-preview、cargo-llvm-cov 0.9.1、cargo-sweep 0.8.0、Python 3.14、just 1.59.0。git、gh、rtk、curl、Bun と通常の開発環境も必要。
+
+通常の Rust は、[公式の stable 配布情報](https://static.rust-lang.org/dist/channel-rust-stable.toml) と `rustc +stable -vV` の版とコミット ID を照合する。開始前に一致しなければビルドは始めない。終了後と投稿前にも確認し、途中で版が変わった結果は提出しない。Linux は同じ配布情報を独立に取得して検証する。証跡がない場合や採用を判断できない場合は GitHub の Mac で検査し、採用後の再照合に失敗したら検査を不合格にする。通常の stable 更新でソース内の版番号を書き換える必要はない。
+
 変更時は `plan.py` と実際のワークフローのコマンド、環境、検査項目を比較し、`test_plan.py` のダイジェストと `receipt.py` の基準を同時に点検する。
 `rtk proxy python3 -B -m unittest discover -s scripts/ci/mac_evidence -v` と `rtk proxy python3 -B scripts/release/test_ci_run_receipt.py` で拒否条件を確認する。

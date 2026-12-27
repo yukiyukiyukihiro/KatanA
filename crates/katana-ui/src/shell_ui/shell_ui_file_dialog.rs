@@ -41,13 +41,7 @@ impl KatanaApp {
             AppAction::PickOpenFileInNewWorkspace => {
                 FileOpenOps::open_as_temporary_workspace(self, path);
             }
-            AppAction::IngestImageFile => {
-                let Ok(bytes) = std::fs::read(&path) else {
-                    return;
-                };
-                let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("png");
-                self.process_image_ingest(&bytes, ext);
-            }
+            AppAction::IngestImageFile => self.ingest_image_path(&path),
             AppAction::PickExportDocument {
                 doc_path,
                 ext,

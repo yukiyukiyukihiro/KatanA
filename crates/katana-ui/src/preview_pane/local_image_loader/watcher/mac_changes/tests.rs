@@ -53,7 +53,7 @@ fn real_native_change_is_forwarded_but_late_duplicate_is_ignored() {
         .add_path(path.clone());
     let mut first = created.clone();
     changes.record_event(&mut first);
-    assert_eq!(first.paths, [path.clone()]);
+    assert_eq!(first.paths, std::slice::from_ref(&path));
     let mut late = created.clone();
     changes.record_event(&mut late);
     let precise = path.metadata().unwrap().ctime_nsec() != 0;

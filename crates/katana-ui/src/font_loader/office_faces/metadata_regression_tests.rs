@@ -134,7 +134,9 @@ fn duplicate_outline_table(bytes: &mut [u8]) {
     let records = &mut bytes
         [base + SFNT_DIRECTORY_BYTES..base + SFNT_DIRECTORY_BYTES + count * SFNT_RECORD_BYTES];
     let outline_indices = records
-        .chunks_exact(SFNT_RECORD_BYTES)
+        .as_chunks::<SFNT_RECORD_BYTES>()
+        .0
+        .iter()
         .enumerate()
         .filter(|(_, record)| {
             ![b"name", b"OS/2", b"head", b"post"]

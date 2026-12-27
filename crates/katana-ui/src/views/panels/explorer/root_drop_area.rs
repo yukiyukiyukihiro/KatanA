@@ -1,3 +1,4 @@
+use super::content::ExplorerContent;
 use crate::app_state::AppAction;
 use crate::shell::TREE_ROW_HEIGHT;
 use crate::shell_ui::TreeRenderContext;
@@ -39,15 +40,15 @@ impl ExplorerRootDropArea {
     ) {
         let msg = &crate::i18n::I18nOps::get().action;
         if ui.button(msg.format_workspace_markdown.clone()).clicked() {
-            *ctx.action = AppAction::FormatWorkspaceMarkdown(ws_root.to_path_buf());
+            *ctx.action = ExplorerContent::format_workspace_markdown_action(ws_root);
             ui.close();
         }
         if ui.button(msg.new_file.clone()).clicked() {
-            *ctx.action = AppAction::RequestNewFile(ws_root.to_path_buf());
+            *ctx.action = ExplorerContent::new_workspace_root_file_action(ws_root);
             ui.close();
         }
         if ui.button(msg.new_directory.clone()).clicked() {
-            *ctx.action = AppAction::RequestNewDirectory(ws_root.to_path_buf());
+            *ctx.action = ExplorerContent::new_workspace_root_directory_action(ws_root);
             ui.close();
         }
     }

@@ -22,12 +22,12 @@ impl LocalImageLoader {
     }
 
     fn clear_pending_and_cache(&self) -> bool {
-        let Ok(mut pending) = self.inner.pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.pending) else {
             return false;
         };
         pending.clear();
         drop(pending);
-        let Ok(mut cache) = self.inner.cache.lock() else {
+        let Some(mut cache) = self.inner.access(&self.inner.cache) else {
             return false;
         };
         cache.ready.clear();
@@ -39,12 +39,12 @@ impl LocalImageLoader {
     }
 
     fn clear_watch_registrations(&self) -> bool {
-        let Ok(mut paths) = self.inner.watched_paths.lock() else {
+        let Some(mut paths) = self.inner.access(&self.inner.watched_paths) else {
             return false;
         };
         paths.clear();
         drop(paths);
-        let Ok(mut pending) = self.inner.watch_pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.watch_pending) else {
             return false;
         };
         pending.clear();
@@ -52,22 +52,23 @@ impl LocalImageLoader {
     }
 
     fn clear_repaint_and_revisions(&self) {
-        let Ok(mut deferred_results) = self.inner.deferred_watch_results.lock() else {
+        let Some(mut deferred_results) = self.inner.access(&self.inner.deferred_watch_results)
+        else {
             return;
         };
         deferred_results.clear();
         drop(deferred_results);
-        let Ok(mut errors) = self.inner.watch_errors.lock() else {
+        let Some(mut errors) = self.inner.access(&self.inner.watch_errors) else {
             return;
         };
         errors.clear();
         drop(errors);
-        let Ok(mut context) = self.inner.repaint_context.lock() else {
+        let Some(mut context) = self.inner.access(&self.inner.repaint_context) else {
             return;
         };
         *context = None;
         drop(context);
-        let Ok(mut revisions) = self.inner.path_revisions.lock() else {
+        let Some(mut revisions) = self.inner.access(&self.inner.path_revisions) else {
             return;
         };
         revisions.clear();
@@ -76,18 +77,16 @@ impl LocalImageLoader {
     pub(super) fn ensure_watched(&self, path: &Path) -> Result<bool, String> {
         let paths = self
             .inner
-            .watched_paths
-            .lock()
-            .map_err(|_| "image watcher unavailable".to_owned())?;
+            .access(&self.inner.watched_paths)
+            .ok_or_else(|| "image watcher unavailable".to_owned())?;
         if paths.contains(path) {
             return Ok(true);
         }
         drop(paths);
         let mut pending = self
             .inner
-            .watch_pending
-            .lock()
-            .map_err(|_| "image watcher unavailable".to_owned())?;
+            .access(&self.inner.watch_pending)
+            .ok_or_else(|| "image watcher unavailable".to_owned())?;
         if pending.contains(path) {
             return Ok(false);
         }
@@ -104,14 +103,14 @@ impl LocalImageLoader {
     }
 
     fn clear_watch_pending(&self, path: &Path) {
-        let Ok(mut pending) = self.inner.watch_pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.watch_pending) else {
             return;
         };
         pending.remove(path);
     }
 
     pub(super) fn poll_invalidations(&self) -> bool {
-        let Ok(rx) = self.inner.invalidation_rx.lock() else {
+        let Some(rx) = self.inner.access(&self.inner.invalidation_rx) else {
             return false;
         };
         let mut changed = self
@@ -156,18 +155,16 @@ impl LocalImageLoader {
     pub(super) fn register_watched(&self, path: PathBuf) {
         let had_error = self
             .inner
-            .watch_errors
-            .lock()
-            .ok()
+            .access(&self.inner.watch_errors)
             .is_some_and(|mut errors| errors.remove(&path).is_some());
         if had_error {
             self.invalidate_path(&path);
         }
-        let Ok(mut pending) = self.inner.watch_pending.lock() else {
+        let Some(mut pending) = self.inner.access(&self.inner.watch_pending) else {
             return;
         };
         pending.remove(&path);
-        let Ok(mut watched) = self.inner.watched_paths.lock() else {
+        let Some(mut watched) = self.inner.access(&self.inner.watched_paths) else {
             return;
         };
         watched.insert(path.clone());
@@ -176,7 +173,7 @@ impl LocalImageLoader {
     }
 
     pub(super) fn store_watch_error(&self, path: PathBuf, error: String, generation: u64) {
-        let Ok(mut errors) = self.inner.watch_errors.lock() else {
+        let Some(mut errors) = self.inner.access(&self.inner.watch_errors) else {
             return;
         };
         if self.generation() == generation {

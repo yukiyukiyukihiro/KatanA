@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 
 pub struct SettingsAlignmentOps;
 
@@ -15,8 +16,12 @@ impl SettingsAlignmentOps {
     fn check_property_alignment(workspace_root: &std::path::Path, errors: &mut Vec<Violation>) {
         let properties_path =
             workspace_root.join("crates/katana-ui/src/settings/tabs/linter/properties.rs");
-        let Ok(content_props) = std::fs::read_to_string(&properties_path) else {
-            return;
+        let content_props = match LinterSourceOps::read(&properties_path) {
+            Ok(content) => content,
+            Err(error) => {
+                errors.push(error);
+                return;
+            }
         };
 
         Self::scan_property_lines(&content_props, &properties_path, errors);
@@ -61,8 +66,12 @@ impl SettingsAlignmentOps {
 
     fn check_layout_alignment(workspace_root: &std::path::Path, errors: &mut Vec<Violation>) {
         let layout_path = workspace_root.join("crates/katana-ui/src/settings/tabs/layout.rs");
-        let Ok(content_layout) = std::fs::read_to_string(&layout_path) else {
-            return;
+        let content_layout = match LinterSourceOps::read(&layout_path) {
+            Ok(content) => content,
+            Err(error) => {
+                errors.push(error);
+                return;
+            }
         };
 
         for (i, line) in content_layout.lines().enumerate() {
@@ -78,11 +87,25 @@ impl SettingsAlignmentOps {
     }
 
     fn check_no_checkbox_calls(dir: &std::path::Path, errors: &mut Vec<Violation>) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
+        let entries = match LinterSourceOps::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(error) => {
+                errors.push(error);
+                return;
+            }
         };
 
-        for entry in entries.flatten() {
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    errors.push(LinterSourceOps::missing(
+                        dir.to_path_buf(),
+                        error.to_string(),
+                    ));
+                    continue;
+                }
+            };
             let path = entry.path();
             if path.is_dir() {
                 Self::check_no_checkbox_calls(&path, errors);
@@ -93,8 +116,12 @@ impl SettingsAlignmentOps {
     }
 
     fn check_no_checkbox_file(path: &std::path::Path, errors: &mut Vec<Violation>) {
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return;
+        let content = match LinterSourceOps::read(path) {
+            Ok(content) => content,
+            Err(error) => {
+                errors.push(error);
+                return;
+            }
         };
 
         for (i, line) in content.lines().enumerate() {

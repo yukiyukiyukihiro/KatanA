@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -29,14 +30,18 @@ pub(super) fn scan_svg(
             ),
         });
     }
-    record_svg_hash(svg_path, file_contents);
+    if let Err(error) = record_svg_hash(svg_path, file_contents) {
+        violations.push(error);
+    }
     Some(normalized_path)
 }
 
-fn record_svg_hash(path: &Path, file_contents: &mut HashMap<String, Vec<String>>) {
-    let Ok(content) = fs::read(path) else {
-        return;
-    };
+fn record_svg_hash(
+    path: &Path,
+    file_contents: &mut HashMap<String, Vec<String>>,
+) -> Result<(), Violation> {
+    let content = fs::read(path)
+        .map_err(|error| LinterSourceOps::missing(path.to_path_buf(), error.to_string()))?;
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     let mut hasher = DefaultHasher::new();
@@ -45,4 +50,5 @@ fn record_svg_hash(path: &Path, file_contents: &mut HashMap<String, Vec<String>>
         .entry(format!("{:x}", hasher.finish()))
         .or_default()
         .push(path.to_string_lossy().to_string());
+    Ok(())
 }

@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 mod clipboard_file_url;
 pub(crate) mod clipboard_image;
 #[cfg(target_os = "macos")]

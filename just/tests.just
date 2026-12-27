@@ -37,7 +37,7 @@ test-wgpu-native-surface-size:
 test-ci-resource-contract:
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci -p test_isolated_test_config.py -v
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci -p test_with_scratch.py -v
-    {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci -p test_ci_resource_contract.py -v
+    {{RTK_CMD}}python3 -B -X warn_default_encoding -W error::EncodingWarning -m unittest discover -s scripts/ci -p test_ci_resource_contract.py -v
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci -p test_native_profiler_job_contract.py -v
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/runner -p test_impacted.py -v
 
@@ -152,7 +152,11 @@ check-light: sweep fmt-check biome-js-lint lint-impacted
 check: sweep fmt-check biome-js-lint lint-impacted test check-platforms
 
 # WHY: push 前はホスト上の検査を実行し、他OSはCIで検証する。
-check-push: sweep fmt-check biome-js-lint lint-impacted test test-screenshot-impacted
+check-push: check-stable-rust sweep fmt-check biome-js-lint lint-impacted test test-screenshot-impacted
+
+# ローカルのコンパイラと公開済みの安定版の差を、重いビルドの前に検出する。
+check-stable-rust:
+    {{RTK_CMD}}python3 -B scripts/ci/platform_rust.py
     @echo "✅ All checks passed"
 
 # Apple Silicon で Draft の対象を検査し、要約を PR に提出する

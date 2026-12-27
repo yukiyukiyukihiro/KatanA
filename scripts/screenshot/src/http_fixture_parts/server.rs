@@ -18,35 +18,12 @@ pub struct FixtureHttpServer {
 
 impl FixtureHttpServer {
     pub fn start(root: &Path, config: &HttpServerFixture) -> Result<Self> {
-        ensure!(
-            config.mount_prefix.starts_with('/') && config.mount_prefix.ends_with('/'),
-            "fixture HTTP mount_prefix must start and end with '/': {}",
-            config.mount_prefix
-        );
-        let root = root
-            .canonicalize()
-            .with_context(|| format!("fixture HTTP root is unavailable: {}", root.display()))?;
-        let listener = TcpListener::bind("127.0.0.1:0")?;
-        listener.set_nonblocking(true)?;
-        let address = listener.local_addr()?;
-        let requests = Arc::new(Mutex::new(Vec::new()));
-        let recorded = Arc::clone(&requests);
-        let stop = Arc::new(AtomicBool::new(false));
-        let worker_stop = Arc::clone(&stop);
-        let mount_prefix = config.mount_prefix.clone();
-        let redirects = config.redirects.clone();
-        let declared_lengths = config.declared_lengths.clone();
-        let worker = std::thread::spawn(move || {
-            serve(
-                listener,
-                &root,
-                &mount_prefix,
-                &redirects,
-                &declared_lengths,
-                &recorded,
-                &worker_stop,
-            )
-        });
+        validate_config(config)?;
+        let root = canonical_root(root)?;
+        let (listener, address) = bind_listener()?;
+        let (requests, recorded) = request_log();
+        let (stop, worker_stop) = stop_flags();
+        let worker = spawn_worker(listener, root, config, recorded, worker_stop);
         Ok(Self {
             base_url: format!("http://{address}"),
             address,
@@ -83,6 +60,60 @@ impl FixtureHttpServer {
     }
 }
 
+fn validate_config(config: &HttpServerFixture) -> Result<()> {
+    ensure!(
+        config.mount_prefix.starts_with('/') && config.mount_prefix.ends_with('/'),
+        "fixture HTTP mount_prefix must start and end with '/': {}",
+        config.mount_prefix
+    );
+    Ok(())
+}
+
+fn canonical_root(root: &Path) -> Result<PathBuf> {
+    root.canonicalize()
+        .with_context(|| format!("fixture HTTP root is unavailable: {}", root.display()))
+}
+
+fn bind_listener() -> Result<(TcpListener, SocketAddr)> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    listener.set_nonblocking(true)?;
+    let address = listener.local_addr()?;
+    Ok((listener, address))
+}
+
+fn request_log() -> (Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<String>>>) {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    (Arc::clone(&requests), requests)
+}
+
+fn stop_flags() -> (Arc<AtomicBool>, Arc<AtomicBool>) {
+    let stop = Arc::new(AtomicBool::new(false));
+    (Arc::clone(&stop), stop)
+}
+
+fn spawn_worker(
+    listener: TcpListener,
+    root: PathBuf,
+    config: &HttpServerFixture,
+    recorded: Arc<Mutex<Vec<String>>>,
+    worker_stop: Arc<AtomicBool>,
+) -> JoinHandle<std::io::Result<()>> {
+    let mount_prefix = config.mount_prefix.clone();
+    let redirects = config.redirects.clone();
+    let declared_lengths = config.declared_lengths.clone();
+    std::thread::spawn(move || {
+        serve(
+            listener,
+            &root,
+            &mount_prefix,
+            &redirects,
+            &declared_lengths,
+            &recorded,
+            &worker_stop,
+        )
+    })
+}
+
 fn missing_requests(expected: &[String], actual: &[String]) -> Vec<String> {
     expected
         .iter()
@@ -117,24 +148,14 @@ fn serve(
                     break;
                 }
                 stream.set_nonblocking(false)?;
-                if let Err(error) = serve_request(
+                handle_connection(
                     &mut stream,
                     root,
                     mount_prefix,
                     redirects,
                     declared_lengths,
                     requests,
-                ) {
-                    match error.kind() {
-                        std::io::ErrorKind::UnexpectedEof
-                        | std::io::ErrorKind::InvalidData
-                        | std::io::ErrorKind::TimedOut
-                        | std::io::ErrorKind::WouldBlock
-                        | std::io::ErrorKind::ConnectionReset
-                        | std::io::ErrorKind::BrokenPipe => continue,
-                        _ => return Err(error),
-                    }
-                }
+                )?;
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(2));
@@ -143,4 +164,37 @@ fn serve(
         }
     }
     Ok(())
+}
+
+fn handle_connection(
+    stream: &mut TcpStream,
+    root: &Path,
+    mount_prefix: &str,
+    redirects: &std::collections::HashMap<String, String>,
+    declared_lengths: &std::collections::HashMap<String, usize>,
+    requests: &Mutex<Vec<String>>,
+) -> std::io::Result<()> {
+    match serve_request(
+        stream,
+        root,
+        mount_prefix,
+        redirects,
+        declared_lengths,
+        requests,
+    ) {
+        Ok(()) => Ok(()),
+        Err(error) if is_recoverable(&error) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+fn is_recoverable(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::UnexpectedEof
+            | std::io::ErrorKind::InvalidData
+            | std::io::ErrorKind::TimedOut
+            | std::io::ErrorKind::WouldBlock
+            | std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::BrokenPipe
+    )
 }

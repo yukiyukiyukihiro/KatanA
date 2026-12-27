@@ -89,21 +89,11 @@ fn document_frame_wait_ignores_only_the_previous_failure() {
 
 #[test]
 fn opened_url_frame_accepts_a_final_redirect_origin_only_after_loading() {
-    let previous = HtmlBrowserFrameIdentity {
-        document_path: PathBuf::from("Katana://URL/start.html"),
-        origin: "https://example.test/start".to_string(),
-        generation: 3,
-    };
-    let redirected = HtmlBrowserFrameIdentity {
-        document_path: PathBuf::from("Katana://URL/final.html"),
-        origin: "https://example.test/final".to_string(),
-        generation: 1,
-    };
+    let (previous, redirected) = redirect_frames();
     let animated_previous = HtmlBrowserFrameIdentity {
         generation: 4,
         ..previous.clone()
     };
-
     assert!(!opened_url_frame_ready(
         Some(&previous),
         Some(&animated_previous),
@@ -122,6 +112,21 @@ fn opened_url_frame_accepts_a_final_redirect_origin_only_after_loading() {
         false,
         "https://example.test/final"
     ));
+}
+
+fn redirect_frames() -> (HtmlBrowserFrameIdentity, HtmlBrowserFrameIdentity) {
+    const PRIOR_GENERATION: u64 = 3;
+    let previous = HtmlBrowserFrameIdentity {
+        document_path: PathBuf::from("Katana://URL/start.html"),
+        origin: "https://example.test/start".to_string(),
+        generation: PRIOR_GENERATION,
+    };
+    let redirected = HtmlBrowserFrameIdentity {
+        document_path: PathBuf::from("Katana://URL/final.html"),
+        origin: "https://example.test/final".to_string(),
+        generation: 1,
+    };
+    (previous, redirected)
 }
 
 #[test]

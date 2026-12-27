@@ -73,6 +73,10 @@ class MacPlanContractTest(unittest.TestCase):
             "python3 -B scripts/release/compare-test-invocations.py --directory target/test-inventory/local",
             "just lint",
         )
+        early = " ".join(self.by_phase["resource-ci"])
+        self.assertIn("-X warn_default_encoding -W error::EncodingWarning", early)
+        self.assertLess(list(self.by_phase).index("resource-ci"), list(self.by_phase).index("type-check"))
+        self.assertIn("run: " + early, self.workflow)
         planned = "\n".join(self.argv_text)
         for command in required:
             self.assertIn(command, planned, command)
@@ -80,14 +84,14 @@ class MacPlanContractTest(unittest.TestCase):
     def test_macos_commands_match_the_reviewed_plan(self) -> None:
         # WHY: 複数行の run や新しい action を含め、対象コマンドの変更時に対応関係を再点検する。
         jobs = self.workflow.split("  test:\n", 1)[1].split("  verified-mac:\n", 1)[0]
-        diag = (WORKFLOW.parent / "html-failure-diagnostics.yml").read_text()
+        diag = (WORKFLOW.parent / "html-failure-diagnostics.yml").read_text(encoding="utf-8")
         native = diag[diag.index("  native-sample:\n"):].split("\n  windows-", 1)[0]
         self.assertEqual(digest(("  test:\n" + jobs).encode()),
-                         "c98247c6c7b77512d128c7ac811d7c929fe8b7a01c857fcc073ae990f71e226f")
+                         "4d766afdaa4fa561b5d602a5806fff4ebe99ba8d9ad466c42b13b449f5c4ecc6")
         self.assertEqual(digest(native.encode()),
-                         "c29a16632c7bbbf77b2b8b68ee04041d21f7810ad64ad33d0a0ce3acd77aafa4")
+                         "239cd75af782c36366c7086a1bb2c1713874aaee8e7f5144192f04fe1d7d3eb1")
         self.assertEqual(digest(canonical([steps(), SETTINGS]).encode()),
-                         "d8cab7c7ea139c61fec421cd283cbb7b63f533252674793bbe152cf96bd19a11")
+                         "7ed2e5b5f7e510cfd9c87b1772cf5635b1f9d32d65e62506b21f67ad7e50ac60")
 
     def test_only_mac_jobs_can_be_replaced_before_runner_allocation(self):
         matrix = "os: [macos-latest, windows-latest, ubuntu-latest]"
@@ -99,7 +103,7 @@ class MacPlanContractTest(unittest.TestCase):
         self.assertIn("EXPECTED_MAC_PROOF: ${{ needs.docs-scope.outputs.mac_proof }}", accepted)
         self.assertIn("run: python3 -B scripts/ci/mac_evidence/verify.py", accepted)
         self.assertNotIn("continue-on-error", accepted)
-        readiness = (WORKFLOW.parent / "release-readiness.yml").read_text()
+        readiness = (WORKFLOW.parent / "release-readiness.yml").read_text(encoding="utf-8")
         self.assertIn("!github.event.pull_request.draft && !cancelled()\n    needs: local-evidence", readiness)
         self.assertIn("needs.local-evidence.result == 'success' && needs.local-evidence.outputs.proof != ''", readiness)
         self.assertIn("if: needs.docs-scope.outputs.mac_proof != ''", accepted)

@@ -22,29 +22,13 @@ fn node_region_rejects_displaced_clipped_and_invalid_bounds() {
 }
 #[test]
 fn accessibility_click_uses_logical_coordinates_at_high_dpi() {
+    const COORDINATE_TARGET_LABEL: &str = "Coordinate target";
     for scale in [1.0, 2.0] {
-        let mut harness = egui_kittest::Harness::builder()
-            .with_size(egui::vec2(400.0, 240.0))
-            .with_pixels_per_point(scale)
-            .build_ui_state(
-                |ui, clicked| {
-                    let response = ui.put(
-                        egui::Rect::from_min_size(
-                            egui::pos2(160.0, 100.0),
-                            egui::vec2(120.0, 32.0),
-                        ),
-                        egui::Button::new("Coordinate target"),
-                    );
-                    if response.clicked() {
-                        *clicked = true;
-                    }
-                },
-                false,
-            );
+        let mut harness = coordinate_target_harness(scale, COORDINATE_TARGET_LABEL);
         harness.run();
         super::click_node(
             &mut harness,
-            "Coordinate target",
+            COORDINATE_TARGET_LABEL,
             crate::request::ClickButton::Primary,
         );
         assert!(
@@ -52,6 +36,30 @@ fn accessibility_click_uses_logical_coordinates_at_high_dpi() {
             "click missed the real button at scale {scale}"
         );
     }
+}
+
+fn coordinate_target_harness(
+    scale: f32,
+    label: &'static str,
+) -> egui_kittest::Harness<'static, bool> {
+    const WINDOW: egui::Vec2 = egui::vec2(400.0, 240.0);
+    const ORIGIN: egui::Pos2 = egui::pos2(160.0, 100.0);
+    const SIZE: egui::Vec2 = egui::vec2(120.0, 32.0);
+    egui_kittest::Harness::builder()
+        .with_size(WINDOW)
+        .with_pixels_per_point(scale)
+        .build_ui_state(
+            move |ui, clicked| {
+                let response = ui.put(
+                    egui::Rect::from_min_size(ORIGIN, SIZE),
+                    egui::Button::new(label),
+                );
+                if response.clicked() {
+                    *clicked = true;
+                }
+            },
+            false,
+        )
 }
 #[test]
 fn physical_png_bounds_scale_and_clip_the_html_surface() {

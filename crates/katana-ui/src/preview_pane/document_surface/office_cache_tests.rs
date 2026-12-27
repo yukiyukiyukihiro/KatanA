@@ -121,7 +121,7 @@ fn verify_office_preview(path: &Path) {
             page.rgba.len(),
             (page.width * page.height) as usize * RGBA_BYTES
         );
-        let mut pixels = page.rgba.chunks_exact(RGBA_BYTES);
+        let mut pixels = page.rgba.as_chunks::<RGBA_BYTES>().0.iter();
         let first = pixels.next().expect("first pixel");
         assert!(pixels.any(|pixel| pixel != first));
     }

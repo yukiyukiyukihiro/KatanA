@@ -1,3 +1,4 @@
+use super::side_panel_sidebar_policy::SidebarAvailability;
 pub use super::side_panel_types::*;
 use eframe::egui;
 
@@ -21,23 +22,21 @@ pub(super) const HOVER_SWITCH_DELAY: f64 = 0.25;
 
 impl<'a> PreviewSidePanels<'a> {
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        self.close_unavailable(ui);
-        self.render_sidebar(ui);
+        let availability = self.sidebar_availability();
+        self.close_unavailable(ui, availability);
+        self.render_sidebar(ui, availability);
         self.render_export(ui);
         self.render_story(ui);
         self.render_tools(ui);
-        self.render_toc(ui);
+        self.render_toc(ui, availability.toc);
     }
-    fn close_unavailable(&mut self, ui: &egui::Ui) {
-        use super::{DocumentOperation, PreviewMenu};
-        let settings = super::PreviewMenuAvailability::settings_for_app(self.app);
-        let allows = |menu| settings.allows(DocumentOperation::PreviewMenu(menu));
+    fn close_unavailable(&mut self, ui: &egui::Ui, availability: SidebarAvailability) {
         let layout = &mut self.app.state.layout;
-        layout.show_toc &= allows(PreviewMenu::Toc);
-        layout.show_export_panel &= allows(PreviewMenu::Export);
-        layout.show_story_panel &= allows(PreviewMenu::Story);
-        layout.show_tools_panel &= allows(PreviewMenu::Tools);
-        if !allows(PreviewMenu::Slideshow) {
+        layout.show_toc &= availability.toc;
+        layout.show_export_panel &= availability.export;
+        layout.show_story_panel &= availability.story;
+        layout.show_tools_panel &= availability.tools;
+        if !availability.slideshow {
             if layout.show_slideshow && !layout.was_os_fullscreen_before_slideshow {
                 ui.ctx()
                     .send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));

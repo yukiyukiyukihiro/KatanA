@@ -1,84 +1,53 @@
 fn build_settings_json(settings: &FixtureSettings, workspace_dir: Option<&Path>) -> String {
-    let app_version = katana_ui::about_info::APP_VERSION;
-    let theme_str = settings.theme.as_deref().unwrap_or("dark");
-    let locale = settings.locale.as_deref().unwrap_or("en");
-    let preset = settings.preset.as_deref().unwrap_or_else(|| {
-        if theme_str == "light" {
-            "KatanaLight"
-        } else {
-            "KatanaDark"
-        }
+    let version = katana_ui::about_info::APP_VERSION;
+    let mut value = serde_json::json!({
+        "version":version,
+        "terms_accepted_version":"1.0",
+        "language":settings.locale.as_deref().unwrap_or("en"),
+        "theme":fixture_theme(settings),
+        "layout":{"explorer_default_visible":settings.explorer_visible.unwrap_or(false)},
+        "behavior":{
+            "auto_refresh": settings.auto_refresh.unwrap_or(true),
+            "auto_refresh_interval_secs": settings.auto_refresh_interval_secs.unwrap_or(2.0),
+            "slideshow_show_diagram_controls":settings.slideshow_show_diagram_controls.unwrap_or(true)
+        },
+        "updates":{"interval":"Never","previous_app_version":version}
     });
-    let explorer_visible = settings.explorer_visible.unwrap_or(false);
-    let linter_enabled = settings.linter_enabled.unwrap_or(true);
-    let auto_refresh = settings.auto_refresh.unwrap_or(true);
-    let auto_refresh_interval_secs = settings.auto_refresh_interval_secs.unwrap_or(2.0);
-    let show_diagram_controls = settings.slideshow_show_diagram_controls.unwrap_or(true);
+    if let Some(enabled) = settings.linter_enabled {
+        value["linter"] = serde_json::json!({"enabled":enabled});
+    }
+    if let Some(workspace) =
+        fixture_workspace(workspace_dir, settings.no_extension.unwrap_or(false))
+    {
+        value["workspace"] = workspace;
+    }
+    serde_json::to_string_pretty(&value).expect("serializable fixture settings")
+}
 
-    let no_extension = settings.no_extension.unwrap_or(false);
-
-    let linter_block = if settings.linter_enabled.is_some() {
-        format!(
-            r#",
-  "linter": {{
-    "enabled": {}
-  }}"#,
-            linter_enabled
-        )
+fn fixture_theme(settings: &FixtureSettings) -> serde_json::Value {
+    let theme = settings.theme.as_deref().unwrap_or("dark");
+    let default_preset = if theme == "light" {
+        "KatanaLight"
     } else {
-        String::new()
+        "KatanaDark"
     };
+    let preset = settings.preset.as_deref().unwrap_or(default_preset);
+    serde_json::json!({"theme":theme, "preset":preset})
+}
 
-    let workspace_dir = workspace_dir.map(|dir| serde_json::json!(dir.to_string_lossy()));
-    let workspace_block = match (workspace_dir, no_extension) {
-        (Some(dir), true) => format!(
-            r#",
-  "workspace": {{
-    "last_workspace": {},
-    "visible_extensions": ["md", "markdown", "txt", ""]
-  }}"#,
-            dir
-        ),
-        (Some(dir), false) => format!(
-            r#",
-  "workspace": {{
-    "last_workspace": {}
-  }}"#,
-            dir
-        ),
-        (None, true) => r#",
-  "workspace": {
-    "visible_extensions": ["md", "markdown", "txt", ""]
-  }"#
-        .to_string(),
-        (None, false) => String::new(),
-    };
-
-    let locale = serde_json::json!(locale);
-    let theme_str = serde_json::json!(theme_str);
-    let preset = serde_json::json!(preset);
-
-    format!(
-        r#"{{
-  "version": "{app_version}",
-  "terms_accepted_version": "1.0",
-  "language": {locale},
-  "theme": {{
-    "theme": {theme_str},
-    "preset": {preset}
-  }},
-  "layout": {{
-    "explorer_default_visible": {explorer_visible}
-  }},
-  "behavior": {{
-    "auto_refresh": {auto_refresh},
-    "auto_refresh_interval_secs": {auto_refresh_interval_secs},
-    "slideshow_show_diagram_controls": {show_diagram_controls}
-  }},
-  "updates": {{
-    "interval": "Never",
-    "previous_app_version": "{app_version}"
-  }}{workspace_block}{linter_block}
-}}"#
-    )
+fn fixture_workspace(directory: Option<&Path>, no_extension: bool) -> Option<serde_json::Value> {
+    let mut workspace = serde_json::Map::new();
+    if let Some(dir) = directory {
+        workspace.insert(
+            "last_workspace".to_owned(),
+            serde_json::json!(dir.to_string_lossy()),
+        );
+    }
+    if no_extension {
+        workspace.insert(
+            "visible_extensions".to_owned(),
+            serde_json::json!(["md", "markdown", "txt", ""]),
+        );
+    }
+    (!workspace.is_empty()).then_some(serde_json::Value::Object(workspace))
 }

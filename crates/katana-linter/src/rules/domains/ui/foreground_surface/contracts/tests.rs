@@ -25,7 +25,7 @@ fn missing_required_source_skips_contracts_and_scan() -> std::io::Result<()> {
     let root = tempfile::tempdir()?;
     write_fixture(root.path())?;
     std::fs::remove_file(root.path().join(SHELL_PATH))?;
-    assert!(ForegroundSurfaceOps::lint(root.path()).is_empty());
+    assert!(!ForegroundSurfaceOps::lint(root.path()).is_empty());
     Ok(())
 }
 

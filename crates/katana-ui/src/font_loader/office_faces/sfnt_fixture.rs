@@ -128,7 +128,10 @@ fn write_alias(bytes: &mut [u8], record: &NameRecord, language: u8, word: [u8; 2
     bytes[record.header_offset + LANGUAGE_LOW_OFFSET] = language;
     let name = &mut bytes[record.start..record.start + record.length];
     name[..UTF16_CODE_UNIT_BYTES].copy_from_slice(&word);
-    for chunk in name[UTF16_CODE_UNIT_BYTES..].chunks_exact_mut(UTF16_CODE_UNIT_BYTES) {
+    for chunk in name[UTF16_CODE_UNIT_BYTES..]
+        .as_chunks_mut::<UTF16_CODE_UNIT_BYTES>()
+        .0
+    {
         chunk.copy_from_slice(&[UTF16_HIGH_BYTE, ASCII_SPACE]);
     }
 }

@@ -1,0 +1,72 @@
+{
+  "schema_version": "1",
+  "name": "html-trackpad-roundtrip",
+  "fixture": {
+    "settings": {
+      "theme": "dark",
+      "locale": "en",
+      "explorer_visible": true,
+      "linter_enabled": false
+    },
+    "workspace_files": [
+      {
+        "name": "scroll.html",
+        "content": "<!doctype html><html><style>body{margin:0;background:#fff;height:3200px}</style><body><div style='height:88px;background:#e11753'></div><div style='height:240px;background:#31ad8f'></div></body></html>"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "type": "launch",
+      "viewport": {
+        "width": 1920,
+        "height": 1200
+      }
+    },
+    {
+      "type": "open_file",
+      "file_name": "scroll.html",
+      "wait_for_html_frame": true
+    },
+    {
+      "type": "assert_html_browser_frame_contains_rgb",
+      "rgb": [225, 23, 83],
+      "min_pixels": 1000
+    },
+    {
+      "type": "screenshot",
+      "output_name": "before"
+    },
+    {
+      "type": "scroll",
+      "direction": "down",
+      "pixels": 120,
+      "duration_seconds": 0.01
+    },
+    {
+      "type": "screenshot",
+      "output_name": "after"
+    },
+    {
+      "type": "assert_screenshot_changed",
+      "baseline": "before",
+      "current": "after",
+      "min_changed_pixels": 20000
+    },
+    {
+      "type": "scroll",
+      "direction": "up",
+      "pixels": 120,
+      "duration_seconds": 0.01
+    },
+    {
+      "type": "screenshot",
+      "output_name": "return"
+    },
+    {
+      "type": "assert_html_browser_frame_contains_rgb",
+      "rgb": [225, 23, 83],
+      "min_pixels": 1000
+    }
+  ]
+}

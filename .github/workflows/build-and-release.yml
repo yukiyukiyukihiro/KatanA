@@ -195,9 +195,9 @@ jobs:
           components: llvm-tools-preview
 
       - name: Install release validation tools
-        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-deny@0.20.2,cargo-llvm-cov@0.9.1
+          tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4
           fallback: none
 
       - name: Install native hook contract tools
@@ -515,7 +515,7 @@ jobs:
         run: cargo build --workspace --release
 
       - name: Install cargo-binstall
-        uses: cargo-bins/cargo-binstall@61bf47cba4e290bf1ba43faad383b29f44f7e5c6 # v1.30.0
+        uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
 
       - name: Package Windows Artifacts
         shell: bash
@@ -957,9 +957,9 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: just,cargo-deny@0.20.2
+          tool: just,cargo-deny@0.22.3
           fallback: none
       - name: Install pinned cleanup tool
         run: cargo install cargo-sweep --version 0.8.0 --locked
@@ -967,7 +967,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh python3-venv clang lld libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libfreetype-dev libfontconfig-dev gcc g++ pkg-config libdbus-1-dev mesa-vulkan-drivers vulkan-tools xvfb
-          bun install --global lefthook@2.2.0
+          bun install --global lefthook@2.3.3
           docker compose version
           lefthook install
       - name: Resolve and clean the published target

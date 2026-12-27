@@ -106,12 +106,10 @@ fn export_as_html_multiple_calls_create_multiple_tasks() {
 
 fn exported_path(app: &KatanaApp) -> PathBuf {
     let task = &app.export_tasks[0];
-    let path = task
-        .rx
+    task.rx
         .recv_timeout(EXPORT_TIMEOUT)
         .expect("channel must receive within 5s")
-        .expect("export must succeed");
-    path
+        .expect("export must succeed")
 }
 fn set_table_theme() {
     katana_core::markdown::DiagramThemeSnapshot::set_current_override(

@@ -1,6 +1,6 @@
+use super::theme_override::CURRENT_THEME;
 use super::types::*;
 use crate::markdown::color_preset::DiagramColorPreset;
-use std::sync::{OnceLock, RwLock};
 
 impl DiagramBackendId {
     pub fn new(language: DiagramBackendLanguage, implementation: impl Into<String>) -> Self {
@@ -65,7 +65,7 @@ impl DiagramThemeSnapshot {
             is_dark,
             DiagramColorPreset::current(),
         );
-        if let Some(current) = current_theme_override() {
+        if let Some(current) = CURRENT_THEME.snapshot() {
             snapshot.name = current.name;
             snapshot.is_dark = current.is_dark;
             snapshot.background = current.background;
@@ -79,17 +79,11 @@ impl DiagramThemeSnapshot {
     }
 
     pub fn set_current_override(theme: DiagramThemeOverride) {
-        let Ok(mut guard) = theme_override_store().write() else {
-            return;
-        };
-        *guard = Some(theme);
+        CURRENT_THEME.replace(Some(theme));
     }
 
     pub fn clear_current_override() {
-        let Ok(mut guard) = theme_override_store().write() else {
-            return;
-        };
-        *guard = None;
+        CURRENT_THEME.replace(None);
     }
 
     pub fn from_preset(
@@ -129,18 +123,6 @@ impl DiagramThemeSnapshot {
             self.background, self.name, self.is_dark
         )
     }
-}
-
-fn current_theme_override() -> Option<DiagramThemeOverride> {
-    theme_override_store()
-        .read()
-        .ok()
-        .and_then(|guard| guard.clone())
-}
-
-fn theme_override_store() -> &'static RwLock<Option<DiagramThemeOverride>> {
-    static CURRENT_THEME: OnceLock<RwLock<Option<DiagramThemeOverride>>> = OnceLock::new();
-    CURRENT_THEME.get_or_init(|| RwLock::new(None))
 }
 
 impl DiagramDocumentContext {

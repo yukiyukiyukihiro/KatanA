@@ -43,47 +43,59 @@ fn prune_document_dir(
     document_dir: &Path,
     active: &HashSet<DiagramActiveToken>,
 ) -> std::io::Result<()> {
-    let Ok(kind_dirs) = std::fs::read_dir(document_dir) else {
+    let Some(kind_dirs) = cache_entries(document_dir)? else {
         return Ok(());
     };
-    for kind_dir in kind_dirs.flatten() {
-        if !kind_dir.path().is_dir() {
+    for item in kind_dirs {
+        let kind_dir = item?;
+        if !kind_dir.file_type()?.is_dir() {
             continue;
         }
         prune_kind_dir(&kind_dir.path(), active)?;
-        remove_dir_if_empty(&kind_dir.path());
+        remove_dir_if_empty(&kind_dir.path())?;
     }
-    remove_dir_if_empty(document_dir);
-    Ok(())
+    remove_dir_if_empty(document_dir)
+}
+
+fn cache_entries(dir: &Path) -> std::io::Result<Option<std::fs::ReadDir>> {
+    match std::fs::read_dir(dir) {
+        Ok(entries) => Ok(Some(entries)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn prune_kind_dir(kind_dir: &Path, active: &HashSet<DiagramActiveToken>) -> std::io::Result<()> {
-    let kind_dir_name = kind_dir_name(kind_dir);
-    let Ok(entries) = std::fs::read_dir(kind_dir) else {
+    let name = kind_dir_name(kind_dir);
+    let Some(entries) = cache_entries(kind_dir)? else {
         return Ok(());
     };
-    for entry in entries.flatten() {
-        prune_cache_file(entry.path(), &kind_dir_name, active);
+    for entry in entries {
+        prune_cache_file(entry?.path(), &name, active)?;
     }
     Ok(())
 }
 
-fn prune_cache_file(path: PathBuf, kind_dir_name: &str, active: &HashSet<DiagramActiveToken>) {
+fn prune_cache_file(
+    path: PathBuf,
+    kind_dir_name: &str,
+    active: &HashSet<DiagramActiveToken>,
+) -> std::io::Result<()> {
     if path.is_dir() {
-        return;
+        return Ok(());
     }
     let Some(checksum) = checksum_from_svg_file(&path) else {
-        let _ = std::fs::remove_file(path);
-        return;
+        return std::fs::remove_file(path);
     };
     let token = DiagramActiveToken {
         kind_dir_name: kind_dir_name.to_string(),
         content_checksum: checksum.clone(),
     };
     if !active.contains(&token) {
-        let _ = std::fs::remove_file(path);
+        std::fs::remove_file(path)?;
         DiagramCacheMetrics::emit_pruned(kind_dir_name, &checksum);
     }
+    Ok(())
 }
 
 fn kind_dir_name(kind_dir: &Path) -> String {
@@ -102,12 +114,18 @@ fn checksum_from_svg_file(path: &Path) -> Option<String> {
     stem.split('_').next().map(str::to_string)
 }
 
-fn remove_dir_if_empty(path: &Path) {
-    if std::fs::read_dir(path)
-        .map(|mut entries| entries.next().is_none())
-        .unwrap_or(false)
-    {
-        let _ = std::fs::remove_dir(path);
+fn remove_dir_if_empty(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir(path) {
+        Ok(()) => Ok(()),
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::DirectoryNotEmpty
+            ) =>
+        {
+            Ok(())
+        }
+        Err(error) => Err(error),
     }
 }
 

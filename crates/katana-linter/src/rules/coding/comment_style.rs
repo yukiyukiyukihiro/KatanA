@@ -1,4 +1,5 @@
 use crate::Violation;
+use crate::utils::LinterSourceOps;
 use std::path::Path;
 
 pub struct CommentStyleOps;
@@ -6,8 +7,9 @@ pub struct CommentStyleOps;
 impl CommentStyleOps {
     pub fn lint(path: &Path, _syntax: &syn::File) -> Vec<Violation> {
         let mut violations = Vec::new();
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return violations;
+        let content = match LinterSourceOps::read(path) {
+            Ok(content) => content,
+            Err(error) => return vec![error],
         };
 
         for (line_idx, line) in content.lines().enumerate() {

@@ -64,3 +64,16 @@ fn normalizes_line_breaks_in_label_text() {
 
     assert!(output.contains(">First Second<"));
 }
+
+#[test]
+fn falls_back_when_font_size_is_not_a_number() {
+    let output = to_svg_text(concat!(
+        r#"<foreignObject x="4" y="6" width="40" height="20">"#,
+        r#"<div xmlns="http://www.w3.org/1999/xhtml" style="font-size: invalid;">Label</div>"#,
+        r#"</foreignObject>"#
+    ))
+    .unwrap();
+
+    assert!(output.contains(r#"font-size="14""#));
+    assert!(output.contains(r#"y="20.9""#));
+}

@@ -12,7 +12,7 @@ fn nontransparent_pixel_bounds(
 ) -> Option<PixelBounds> {
     let width = svg_data.width as usize;
     let mut bounds: Option<PixelBounds> = None;
-    for (index, pixel) in svg_data.rgba.chunks_exact(4).enumerate() {
+    for (index, pixel) in svg_data.rgba.as_chunks::<4>().0.iter().enumerate() {
         if pixel[3] == 0 {
             continue;
         }

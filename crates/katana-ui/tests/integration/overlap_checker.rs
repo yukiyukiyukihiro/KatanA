@@ -71,13 +71,12 @@ fn overlap_checker() {
             let leaves1 = all_leaves.get(f1).unwrap();
             let leaves2 = all_leaves.get(f2).unwrap();
 
-            for (path, val1) in leaves1 {
-                if let Some(val2) = leaves2.get(path)
-                    && val1 == val2
-                {
-                    overlap_values.insert(val1.clone());
-                    println!("Overlap [{} vs {}] at {}: {}", f1, f2, path, val1);
-                }
+            for (path, value) in leaves1
+                .iter()
+                .filter(|(path, value)| leaves2.get(*path) == Some(*value))
+            {
+                overlap_values.insert(value.clone());
+                println!("Overlap [{} vs {}] at {}: {}", f1, f2, path, value);
             }
         }
     }

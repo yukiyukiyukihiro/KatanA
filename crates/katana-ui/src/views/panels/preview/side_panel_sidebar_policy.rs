@@ -1,4 +1,5 @@
 use super::side_panels::PreviewSidePanels;
+use super::{DocumentOperation, PreviewMenu, PreviewMenuAvailability};
 
 #[derive(Clone, Copy)]
 pub(super) struct SidebarAvailability {
@@ -9,33 +10,22 @@ pub(super) struct SidebarAvailability {
     pub(super) story: bool,
     pub(super) tools: bool,
     pub(super) info: bool,
+    pub(super) slideshow: bool,
 }
 
 impl PreviewSidePanels<'_> {
-    pub(super) fn sidebar_availability(&self) -> SidebarAvailability {
-        let settings = super::PreviewMenuAvailability::settings_for_state(&self.app.state);
+    pub(super) fn sidebar_availability(&mut self) -> SidebarAvailability {
+        let settings = PreviewMenuAvailability::settings_for_app(self.app);
+        let allows = |menu| settings.allows(DocumentOperation::PreviewMenu(menu));
         SidebarAvailability {
-            toc: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Toc,
-            )),
-            refresh: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Refresh,
-            )),
-            search: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Search,
-            )),
-            export: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Export,
-            )),
-            story: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Story,
-            )),
-            tools: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Tools,
-            )),
-            info: settings.allows(super::DocumentOperation::PreviewMenu(
-                super::PreviewMenu::Info,
-            )),
+            toc: allows(PreviewMenu::Toc),
+            refresh: allows(PreviewMenu::Refresh),
+            search: allows(PreviewMenu::Search),
+            export: allows(PreviewMenu::Export),
+            story: allows(PreviewMenu::Story),
+            tools: allows(PreviewMenu::Tools),
+            slideshow: allows(PreviewMenu::Slideshow),
+            info: allows(PreviewMenu::Info),
         }
     }
 }

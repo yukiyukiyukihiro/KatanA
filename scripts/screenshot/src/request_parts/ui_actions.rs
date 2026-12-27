@@ -1,3 +1,5 @@
+const NODE_BOUND_COMPONENTS: usize = 4;
+
 #[derive(Debug, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum UiAction {
@@ -128,7 +130,7 @@ pub enum UiAction {
         button: ClickButton,
         wait_seconds: f64,
         #[serde(default)]
-        expected_bounds: Option<[f32; 4]>,
+        expected_bounds: Option<[f32; NODE_BOUND_COMPONENTS]>,
     },
     HoverAt {
         x: f32,
@@ -162,7 +164,7 @@ pub enum UiAction {
         timeout_seconds: f64,
     },
     ClickRgbRegion {
-        rgb: [u8; 3],
+        rgb: [u8; RGB_CHANNELS],
         #[serde(default)]
         tolerance: u8,
         min_region_pixels: u64,

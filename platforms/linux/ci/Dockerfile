@@ -1,4 +1,8 @@
-FROM rust:1.100.1-slim
+FROM rust:slim
+
+ARG KATANA_RUST_TOOLCHAIN=stable
+RUN rustup toolchain install "$KATANA_RUST_TOOLCHAIN" --profile minimal --no-self-update && \
+    rustup default "$KATANA_RUST_TOOLCHAIN"
 
 # Install required dependencies for Katana Linux
 RUN apt-get update && apt-get install -y \
@@ -26,12 +30,12 @@ RUN apt-get update && apt-get install -y \
 RUN cargo install cargo-sweep --version 0.8.0 --locked
 RUN set -eu; \
     case "$(uname -m)" in \
-      aarch64) sum=cacd62d3ca19167f6ab9a0aeb571bef7b1da368ef008817f3f40074ffa5aceb0 ;; \
-      x86_64) sum=4b3f16ecc0fb2062961848ec79443fe1a925be80b9d1f9a6985a4fbd839e357c ;; \
+      aarch64) sum=1fbb6f1e11cd2ffff123b448c45d4b436f79f308a7134a9f1bfb3f1138109007 ;; \
+      x86_64) sum=14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb ;; \
       *) echo "Unsupported architecture" >&2; exit 1 ;; \
     esac; \
-    asset="sccache-v0.22.0-$(uname -m)-unknown-linux-musl"; \
-    curl -fsSL --retry 3 "https://github.com/mozilla/sccache/releases/download/v0.22.0/$asset.tar.gz" -o /tmp/cache.tgz; \
+    asset="sccache-v0.23.0-$(uname -m)-unknown-linux-musl"; \
+    curl -fsSL --retry 3 "https://github.com/mozilla/sccache/releases/download/v0.23.0/$asset.tar.gz" -o /tmp/cache.tgz; \
     echo "$sum  /tmp/cache.tgz" | sha256sum --check -; \
     tar -xzf /tmp/cache.tgz -C /usr/local/cargo/bin --strip-components=1 "$asset/sccache"; \
     rm /tmp/cache.tgz; \

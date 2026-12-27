@@ -82,9 +82,14 @@ impl ImagePerf {
         let Some(trace) = trace else {
             return;
         };
-        let Ok(mut seen) = TRANSITIONS.get_or_init(Mutex::default).lock() else {
-            return;
-        };
+        let history = TRANSITIONS.get_or_init(Mutex::default);
+        let mut seen = history.lock().unwrap_or_else(|error| {
+            tracing::warn!(%error,"Resetting image transition history");
+            let mut entries = error.into_inner();
+            entries.clear();
+            history.clear_poison();
+            entries
+        });
         if seen.iter().any(|(identity, candidate, id, event)| {
             *identity == trace && candidate == path && *id == texture && *event == stage
         }) {

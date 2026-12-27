@@ -1,6 +1,9 @@
 use super::*;
 use crate::preview_pane::image_html_surface::HtmlBrowserSurface;
 
+#[path = "image_html_surface_scroll_tests.rs"]
+mod scroll_tests;
+
 #[test]
 fn keyboard_input_requests_polling_for_the_resulting_browser_frame() -> Result<(), String> {
     let _runtime_guard = crate::preview_pane::html_browser_runtime_test_guard();

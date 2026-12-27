@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 set -euo pipefail
 
 source "$(dirname "$0")/resolve-readiness-target.sh"

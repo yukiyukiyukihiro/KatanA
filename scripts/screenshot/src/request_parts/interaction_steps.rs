@@ -55,13 +55,11 @@ pub struct DragStep {
     pub wait_seconds: f64,
 }
 
-const fn default_drag_steps() -> u32 {
-    20
-}
+const DEFAULT_DRAG_STEPS: u32 = 20;
 
 impl DragStep {
     pub fn move_steps(&self) -> u32 {
-        self.move_steps.unwrap_or(default_drag_steps())
+        self.move_steps.unwrap_or(DEFAULT_DRAG_STEPS)
     }
 }
 
