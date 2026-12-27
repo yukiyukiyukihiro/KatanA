@@ -56,7 +56,7 @@ katana-document-viewer = "=0.5.19"
 katana-render-runtime = "=0.4.28"
 katana-markdown-model = "0.2.6"
 katana-ast-lint = "0.7.0"
-katana-markdown-linter = "0.20.4"
+katana-markdown-linter = "0.20.6"
 
 # Serialization / config
 serde = { version = "1", features = ["derive"] }
