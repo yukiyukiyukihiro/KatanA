@@ -94,10 +94,7 @@ elif [[ "$MAINTENANCE_REQUESTED" == "true" ]]; then
         exit 1
     fi
     success "Maintenance preserves published version v${TARGET_VERSION} without scheduling a release."
-    if [[ "$TARGET_VERSION" == "0.22.52" && ! -e openspec/changes/v0-22-52-release-backlog ]]; then
-        export KATANA_ARCHIVED_MAINTENANCE=true
-        TASK_GATE_MODE=post-release-evidence
-    fi
+    select_maintenance_archive
 elif [[ "$TASK_GATE_MODE" == "post-release-evidence" || "$TASK_GATE_MODE" == "post-release-host" || "$TASK_GATE_MODE" == "post-release-automated" ]]; then
     RELEASE_STATE=$(gh release view "v${TARGET_VERSION}" \
         --repo "${KATANA_RELEASE_REPO:-yukiyukiyukihiro/KatanA}" \

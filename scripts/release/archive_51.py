@@ -12,6 +12,7 @@ from postpublication_source_binding import REPOSITORY
 VERSION = "0.22.51"
 CHANGE = "v0-22-51-dependency-refresh"
 PREVIEW = "v0-22-53-repair-fullscreen-sidebar-html-scroll"
+PREVIEW_SPECS = ("workspace-shell", "html-file-preview")
 BRANCH = f"release/v{VERSION}-public-release-evidence"
 CHANGES = Path("openspec/changes")
 SPEC = Path("openspec/specs/desktop-release-integrity/spec.md")
@@ -26,7 +27,7 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
     if change == "v0-22-52-release-backlog":
         specs.add(Path("openspec/specs/release-verification/spec.md"))
     elif change == PREVIEW:
-        specs = {Path("openspec/specs") / name / "spec.md" for name in ("workspace-shell", "html-file-preview")}
+        specs = {Path("openspec/specs") / name / "spec.md" for name in PREVIEW_SPECS}
     elif change != CHANGE:
         raise ValueError("unregistered release archive")
     active = CHANGES / change
@@ -55,6 +56,8 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
             raise ValueError(f"invalid record path: {path}")
         if git("show", f"HEAD:{path}") != path.read_bytes():
             raise ValueError(f"uncommitted record: {path}")
+        if change == PREVIEW and not git("ls-tree", "HEAD", "--", str(path)).startswith(b"100644 blob "):
+            raise ValueError(f"invalid file mode: {path}")
     for path in originals - {Path("tasks.md")}:
         if git("show", f"{source}:{active / path}") != (archived / path).read_bytes():
             raise ValueError(f"archived source changed: {path}")
@@ -67,14 +70,33 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
 
 
 def archived_maintenance(version: str) -> bool:
-    if (version != "0.22.52" or os.environ.get("KATANA_ARCHIVED_MAINTENANCE") != "true"
+    if (version not in {"0.22.52", "0.22.53"} or os.environ.get("KATANA_ARCHIVED_MAINTENANCE") != "true"
             or os.environ.get("GITHUB_ACTIONS") != "true"
             or os.environ.get("GITHUB_EVENT_NAME") != "pull_request"):
+        return False
+    if version == "0.22.53" and not os.environ.get("GITHUB_HEAD_REF", "").startswith("release/ci-maintenance-"):
         return False
     # 呼び出し元のモード指定だけで保管記録を採用せず、同じイベントと作業ツリーを照合する。
     scope = runpy.run_path(str(Path(__file__).with_name("check-maintenance-scope.py")))
     scope["validate"]()
     return True
+
+
+def preview_records(source: str, revision: str) -> Path:
+    tasks = verify_scope(source, PREVIEW, revision=revision)
+    # 保管時の移動だけでなく、両仕様に公開時の追加要件だけが同期されたことを確かめる。
+    for name in PREVIEW_SPECS:
+        relative = Path("specs") / name / "spec.md"
+        spec = Path("openspec") / relative
+        original = git("show", f"{source}:{spec}")
+        delta = (tasks.parent / relative).read_bytes()
+        header = b"## ADDED Requirements\n\n"
+        if not delta.startswith(header + b"### Requirement: "):
+            raise ValueError("unexpected preview specification")
+        expected = original.rstrip() + b"\n\n" + delta.removeprefix(header).strip() + b"\n"
+        if spec.read_bytes() != expected:
+            raise ValueError("formal requirements differ")
+    return tasks
 
 
 def published_tasks(version=VERSION, change=CHANGE) -> Path:
@@ -102,6 +124,9 @@ def published_tasks(version=VERSION, change=CHANGE) -> Path:
         raise ValueError("published tag differs from local tag")
     git("merge-base", "--is-ancestor", source, "HEAD")
     if verify_merged_archive:
-        from archive_product_scope import verify_records
-        return verify_records(source, archived_base=os.environ["RELEASE_BASE_SHA"])
+        from archive_product_scope import archive_revision, verify_records
+        base = os.environ["RELEASE_BASE_SHA"]
+        if change == PREVIEW:
+            return preview_records(source, archive_revision(source, base))
+        return verify_records(source, archived_base=base)
     return verify_scope(source, change)
