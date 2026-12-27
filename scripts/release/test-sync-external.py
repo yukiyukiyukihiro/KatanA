@@ -123,6 +123,11 @@ class SyncExternalTests(RegistrySyncFixture):
             ("generation-failure", "manifest_generation_failed"),
             ("missing-manifest", "manifest_validation_failed"),
             ("duplicate-url", "manifest_validation_failed"),
+            ("wrong-digest", "manifest_validation_failed"),
+            ("wrong-msi", "manifest_validation_failed"),
+            ("wrong-notes", "manifest_validation_failed"),
+            ("wrong-locale", "manifest_validation_failed"),
+            ("duplicate-installer", "manifest_validation_failed"),
         ):
             with self.subTest(mode=mode):
                 self.command_log.write_text("")
@@ -135,11 +140,13 @@ class SyncExternalTests(RegistrySyncFixture):
                 self._assert_secret_not_logged(result.stdout + result.stderr)
 
     def test_submit_without_pull_request_receipt_is_not_success(self) -> None:
-        result = self._run(komac_mode="unconfirmed")
-        target = self._targets(self._result())["winget"]
-        self.assertEqual((target["status"], target["reason"]), ("failed", "submission_unconfirmed"))
-        self.assertFalse(list(self.root.glob("katana-winget.*")))
-        self._assert_secret_not_logged(result.stdout + result.stderr)
+        for mode in ("unconfirmed", "generation-receipt", "invalid-receipt"):
+            with self.subTest(mode=mode):
+                result = self._run(komac_mode=mode)
+                target = self._targets(self._result())["winget"]
+                self.assertEqual((target["status"], target["reason"]), ("failed", "submission_unconfirmed"))
+                self.assertFalse(list(self.root.glob("katana-winget.*")))
+                self._assert_secret_not_logged(result.stdout + result.stderr)
 
     def _assert_secret_not_logged(self, output: bytes) -> None:
         result_json = (self.artifacts / "external-registry-sync.json").read_bytes()

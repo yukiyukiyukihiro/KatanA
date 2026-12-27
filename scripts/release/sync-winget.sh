@@ -16,7 +16,7 @@ submit_winget() {
         *) record_target winget failed submission_state_unknown; return ;;
     esac
     if submit_output=$(prepare_and_submit_winget 2>&1); then
-        if [[ "$submit_output" =~ Successfully[[:space:]]created[[:space:]]+microsoft/winget-pkgs#[0-9]+ ]]; then
+        if grep -Eq '^Successfully created microsoft/winget-pkgs#[1-9][0-9]*[[:space:]]*$' <<< "$submit_output"; then
             record_target winget success submission_completed
         else
             record_target winget failed submission_unconfirmed
@@ -41,18 +41,18 @@ prepare_and_submit_winget() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
 
-    # --dry-run prints YAML only; --exit with --output writes it without opening a PR.
+    # 生成時の出力と送信時の受領番号を混同しないように、ここでは成否だけを確認する。
     if ! komac update "$PACKAGE_ID" \
         --version "$VERSION" \
         --urls "$MSI_URL" \
         --release-notes-url "https://github.com/yukiyukiyukihiro/KatanA/releases/tag/${TAG}" \
         --exit --output "$manifest_dir" \
-        --token "$WINGET_GH_TOKEN"; then
+        --token "$WINGET_GH_TOKEN" >/dev/null 2>&1; then
         exit 4
     fi
     if ! python3 -B "$(dirname "${BASH_SOURCE[0]}")/winget_manifest_urls.py" \
-        "$manifest_dir" "$PACKAGE_ID" "$VERSION"; then
+        "$manifest_dir" "$PACKAGE_ID" "$VERSION" "$ARTIFACTS_DIR/KatanA-windows-x86_64.msi"; then
         exit 5
     fi
-    KOMAC_LANG=en NO_COLOR=1 komac submit "$manifest_dir" --yes --token "$WINGET_GH_TOKEN" || exit 6
+    NO_COLOR=1 komac submit "$manifest_dir" --yes --token "$WINGET_GH_TOKEN" || exit 6
 )
