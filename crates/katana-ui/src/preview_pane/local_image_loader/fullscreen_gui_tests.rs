@@ -90,7 +90,7 @@ fn assert_fullscreen_close_keeps_texture(
         .id();
     pane.fullscreen_image = Some(0);
     pane.fullscreen_viewer_state.texture = pane.viewer_states[0].texture.clone();
-    pane.apply_fullscreen_result(None, Some(&context));
+    pane.apply_fullscreen_result(None, Some(context));
     assert!(pane.fullscreen_viewer_state.texture.is_none());
     assert_eq!(pane.local_image_loader.generation(), generation);
     assert_eq!(

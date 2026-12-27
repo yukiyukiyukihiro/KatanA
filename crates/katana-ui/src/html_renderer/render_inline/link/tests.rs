@@ -27,8 +27,7 @@ fn render_and_click(nodes: Vec<HtmlNode>, label: Option<&str>) -> Option<LinkAct
         harness.get_by_role(egui::accesskit::Role::Image).click();
     }
     harness.run();
-    let result = observed.borrow().clone();
-    result
+    observed.borrow().clone()
 }
 
 #[test]
