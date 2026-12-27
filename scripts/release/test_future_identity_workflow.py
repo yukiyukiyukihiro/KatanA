@@ -42,7 +42,7 @@ class FutureIdentityWorkflowTests(unittest.TestCase):
         publish = workflow.split("  publish:\n", 1)[1]
         self.assertLess(publish.index("Normalize generated payload identity filenames"), publish.index("collect-artifacts.sh"))
         self.assertLess(publish.index("collect-artifacts.sh"), publish.index("check-generated-artifact-identity.py"))
-        self.assertLess(publish.index("check-generated-artifact-identity.py"), publish.index("Create or Update GitHub Release"))
+        self.assertLess(publish.index("check-generated-artifact-identity.py"), publish.index("Create GitHub Release"))
         old = publish.split("      - name: Verify downloaded publication executable identities\n", 1)[1]
         old = old.split("      - name:", 1)[0]
         self.assertIn("if: needs.preflight.outputs.version_bare == '0.22.42'", old)
@@ -56,15 +56,16 @@ class FutureIdentityWorkflowTests(unittest.TestCase):
         job = readiness.split("  published-asset-identity:\n", 1)[1]
         self.assertIn("head_repository.full_name == github.repository", job)
         self.assertIn("github.event.workflow_run.event == 'pull_request'", job)
-        self.assertIn("github.event.workflow_run.head_branch == 'master'", job)
+        self.assertNotIn("workflow_dispatch", job)
+        self.assertIn("startsWith(github.event.workflow_run.head_branch, 'release/v')", job)
         self.assertNotIn("contents: write", job)
         self.assertNotIn("actions: write", job)
         self.assertNotIn("workflow_run.conclusion", job)
         self.assertIn("--phase postpublication", job)
         self.assertIn('--run-id "$BUILD_RUN" --run-attempt "$BUILD_ATTEMPT"', job)
         self.assertNotIn("/assets/", job.split("path: |", 1)[1])
-        from postpublication_run_admission import REQUIRED_JOBS
-        self.assertEqual(REQUIRED_JOBS, {"Preflight Check", "Build Linux", "Build macOS", "Build Windows",
+        from publication_jobs import REQUIRED_JOBS
+        self.assertEqual(REQUIRED_JOBS, {"Preflight Check", "Confirm merged source CI", "Build Linux", "Build macOS", "Build Windows",
                                          "Smoke macOS (x86_64)", "Smoke macOS (arm64)", "Publish Release"})
 
 

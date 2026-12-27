@@ -3,10 +3,11 @@ from __future__ import annotations
 import re
 from postpublication_source_binding import REPOSITORY
 from postpublication_source_binding import WORKFLOW
+from publication_history import RECORDS, publication_steps
 
 
 REQUIRED_JOBS = frozenset((
-    "Preflight Check", "Build Linux", "Build macOS", "Build Windows",
+    "Preflight Check", "Confirm merged source CI", "Build Linux", "Build macOS", "Build Windows",
     "Smoke macOS (x86_64)", "Smoke macOS (arm64)", "Publish Release",
 ))
 OPTIONAL_JOBS = frozenset((
@@ -25,14 +26,14 @@ def _positive(value: object) -> bool:
     return type(value) is int and value > 0
 
 
-def _validate_run_metadata(run: object, run_head_sha: str) -> tuple[dict, int, int]:
+def _validate_run_metadata(run: object, run_head_sha: str, expected_event: str) -> tuple[dict, int, int]:
     if not isinstance(run_head_sha, str) or not FULL_COMMIT_PATTERN.fullmatch(run_head_sha):
         raise ValueError("workflow run head commit is invalid")
     if not isinstance(run, dict) or not _positive(run.get("id")) or not _positive(run.get("run_attempt")):
         raise ValueError("run metadata identity is invalid")
     if (not isinstance(run.get("head_sha"), str) or run.get("head_sha") != run_head_sha
             or run.get("path") != WORKFLOW
-            or run.get("event") not in {"workflow_dispatch", "pull_request"}
+            or run.get("event") != expected_event
             or run.get("status") != "completed"
             or not isinstance(run.get("conclusion"), str)
             or run.get("conclusion") not in {"success", "failure", "cancelled"}):
@@ -69,7 +70,7 @@ def _validate_job_identity(job: object, run_id: int, attempt: int, source: str,
             or not isinstance(job.get("head_sha"), str) or job.get("head_sha") != source):
         raise ValueError("job belongs to a different run, attempt, or source")
     name = job.get("name")
-    if not isinstance(name, str) or name not in REQUIRED_JOBS | OPTIONAL_JOBS | {"Confirm merged source CI", "Generate reviewed version"}:
+    if not isinstance(name, str) or name not in REQUIRED_JOBS | OPTIONAL_JOBS | {"Generate reviewed version"}:
         raise ValueError(f"unknown job name: {name}")
     return name
 
@@ -86,11 +87,11 @@ def _collect_named_jobs(jobs: list, run_id: int, attempt: int, source: str) -> d
     return by_name
 
 
-def _validate_required_jobs(by_name: dict) -> None:
-    missing = REQUIRED_JOBS - set(by_name)
+def _validate_required_jobs(by_name: dict, required) -> None:
+    missing = required - set(by_name)
     if missing:
         raise ValueError(f"required jobs are missing: {', '.join(sorted(missing))}")
-    for name in REQUIRED_JOBS:
+    for name in required:
         job = by_name[name]
         if job.get("status") != "completed" or job.get("conclusion") != "success":
             raise ValueError(f"required job did not succeed: {name}")
@@ -111,27 +112,32 @@ def _optional_job_results(by_name: dict) -> dict:
     return results
 
 
-def verify_run(run: dict, pages: list, source: str, run_head_sha: str | None = None) -> dict:
+def verify_run(run: dict, pages: list, source: str, run_head_sha: str | None = None, *,
+               version: str | None = None) -> dict:
     if not isinstance(source, str) or not FULL_COMMIT_PATTERN.fullmatch(source):
         raise ValueError("full source commit is invalid")
     expected_head = run_head_sha or source
-    run, run_id, attempt = _validate_run_metadata(run, expected_head)
+    record = RECORDS.get(version)
+    event = record.event if record else "pull_request"
+    run, run_id, attempt = _validate_run_metadata(run, expected_head, event)
     jobs = _flatten_job_pages(pages)
     by_name = _collect_named_jobs(jobs, run_id, attempt, expected_head)
-    _validate_required_jobs(by_name)
+    required = REQUIRED_JOBS
+    if record:
+        record.verify(source, run)
+        labels = publication_steps(version, by_name)
+        if version not in {"v0.22.52", "v0.22.53"}:
+            required = required - {"Confirm merged source CI"}
+    else:
+        if "Generate reviewed version" in by_name:
+            raise ValueError("unexpected version generation job")
+        labels = ("Verify generated publication identities", "Create GitHub Release", "Attest Artifacts")
+    _validate_required_jobs(by_name, required)
     steps = by_name["Publish Release"].get("steps", [])
-    if any(s.get("name") == "Stage verified candidate for a publication retry" for s in steps):
-        generator = by_name.get("Generate reviewed version", {})
-        conclusion = "success" if expected_head != source and run["event"] == "workflow_dispatch" else "skipped"
-        if generator.get("status") != "completed" or generator.get("conclusion") != conclusion:
-            raise ValueError("unexpected version generation result")
-        ci = by_name.get("Confirm merged source CI", {})
-        if ci.get("status") != "completed" or ci.get("conclusion") != "success":
-            raise ValueError("publication step lacks source CI")
-        for label in ("Verify generated publication identities", "Create or Update GitHub Release", "Attest Artifacts"):
-            selected = [step for step in steps if step.get("name") == label]
-            if len(selected) != 1 or selected[0].get("status") != "completed" or selected[0].get("conclusion") != "success":
-                raise ValueError(f"publication step did not succeed: {label}")
+    for label in labels:
+        selected = [step for step in steps if step.get("name") == label]
+        if len(selected) != 1 or selected[0].get("status") != "completed" or selected[0].get("conclusion") != "success":
+            raise ValueError(f"publication step did not succeed: {label}")
     return {
         "run": run,
         "jobs": jobs,

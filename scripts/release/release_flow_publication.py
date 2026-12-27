@@ -6,7 +6,7 @@ from release_flow_fixtures import Path, ROOT, base64, json, os, re, shlex, subpr
 class PublicationCases:
     def test_audit_configuration_alone_does_not_trigger_publication(self):
         workflow = (ROOT / ".github/workflows/build-and-release.yml").read_text()
-        ignored = workflow.split("    paths-ignore:\n", 1)[1].split("  push:\n", 1)[0]
+        ignored = workflow.split("    paths-ignore:\n", 1)[1].split("\nenv:\n", 1)[0]
         self.assertIn("      - 'deny.toml'\n", ignored)
         self.assertNotIn("      - 'Cargo.lock'\n", ignored)
 
@@ -15,14 +15,19 @@ class PublicationCases:
         admission = workflow.split("      - name: Check whether publication was attempted\n", 1)[1].split("      - name: Install publication identity tools\n", 1)[0]
         expression = re.search(r"--jq '([^']+)'", admission).group(1)
         self.assertIn("/attempts/$BUILD_ATTEMPT/jobs", admission)
-        for conclusion, expected in (("success", 1), ("failure", 1), ("skipped", 0)):
-            payload = {"jobs": [{"name": "Publish Release", "steps": [{"name": "Create or Update GitHub Release", "status": "completed", "conclusion": conclusion}]}]}
-            result = subprocess.run(["jq", expression], input=json.dumps(payload), capture_output=True, text=True, check=True)
-            self.assertEqual(int(result.stdout), expected)
+        for label in ("Create GitHub Release", "Create or Update GitHub Release"):
+            for conclusion, expected in (("success", 1), ("failure", 1), ("skipped", 0)):
+                step = {"name": label, "status": "completed", "conclusion": conclusion}
+                payload = {"jobs": [{"name": "Publish Release", "steps": [step]}]}
+                result = subprocess.run(["jq", expression], input=json.dumps(payload), capture_output=True, text=True, check=True)
+                self.assertEqual(int(result.stdout), expected)
+        both = [{"name": label, "status": "completed", "conclusion": "success"}
+                for label in ("Create GitHub Release", "Create or Update GitHub Release")]
+        duplicate = {"jobs": [{"name": "Publish Release", "steps": both}]}
         skipped_job = {"jobs": [{"name": "Publish Release", "conclusion": "skipped", "steps": []}]}
         result = subprocess.run(["jq", expression], input=json.dumps(skipped_job), capture_output=True, text=True, check=True)
         self.assertEqual(int(result.stdout), 0)
-        for payload in ({"jobs": []}, {"jobs": [{"name": "Publish Release", "conclusion": "failure", "steps": []}]}):
+        for payload in (duplicate, {"jobs": []}, {"jobs": [{"name": "Publish Release", "conclusion": "failure", "steps": []}]}):
             result = subprocess.run(["jq", expression], input=json.dumps(payload), capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
         self.assertIn("if: steps.publication.outputs.attempted == 'true'", workflow)

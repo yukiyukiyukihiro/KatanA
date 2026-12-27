@@ -7,15 +7,10 @@ import sys
 import unittest
 from pathlib import Path
 
-from postpublication_run_admission import (
-    REQUIRED_JOBS,
-    OPTIONAL_JOBS,
-    _candidate_runs,
-    _newest_candidate,
-    _write_new_output,
-    verify_run,
-)
-from postpublication_source_binding import bind_workflow_run
+from postpublication_run_admission import _write_new_output
+from publication_candidates import _candidate_runs, _newest_candidate
+from publication_jobs import REQUIRED_JOBS, OPTIONAL_JOBS, verify_run
+from postpublication_source_binding import bind_workflow_run, SourceBinding, parse_utc_timestamp
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).with_name("postpublication_run_admission.py")
@@ -24,18 +19,22 @@ SOURCE = "8c89a1544e9ac693d5ba388792a843baa55c9363"
 
 def run_record() -> dict:
     return {"id": 40672472894, "run_attempt": 1, "head_sha": SOURCE,
-            "path": ".github/workflows/build-and-release.yml", "event": "workflow_dispatch",
+            "path": ".github/workflows/build-and-release.yml", "event": "pull_request",
             "status": "completed", "conclusion": "failure",
             "repository": {"full_name": "yukiyukiyukihiro/KatanA"},
             "head_repository": {"full_name": "yukiyukiyukihiro/KatanA"},
-            "head_branch": "master",
+            "head_branch": "release/v0.22.42",
             "created_at": "2026-10-28T00:00:00Z"}
 
 
 def jobs_record(run_id: int = 40672472894) -> list[dict]:
-    return [{"id": index, "run_id": run_id, "run_attempt": 1, "head_sha": SOURCE,
+    jobs = [{"id": index, "run_id": run_id, "run_attempt": 1, "head_sha": SOURCE,
              "name": name, "status": "completed", "conclusion": "success"}
             for index, name in enumerate(sorted(REQUIRED_JOBS), 1)]
+    publish = next(job for job in jobs if job["name"] == "Publish Release")
+    labels = ("Verify generated publication identities", "Create GitHub Release", "Attest Artifacts")
+    publish["steps"] = [dict(name=name, status="completed", conclusion="success") for name in labels]
+    return jobs
 
 
 class PostpublicationRunAdmissionTests(unittest.TestCase):
@@ -113,7 +112,7 @@ class PostpublicationRunAdmissionTests(unittest.TestCase):
 
     def test_rejects_invalid_run_identity_and_source_binding(self) -> None:
         for key, value in (("id", True), ("run_attempt", 0), ("head_sha", "a" * 40),
-                           ("path", "other.yml"), ("event", "push"),
+                           ("path", "other.yml"), ("event", "push"), ("event", "workflow_dispatch"),
                            ("status", "in_progress"), ("conclusion", "skipped"),
                            ("repository", {"full_name": "other/repo"})):
             with self.subTest(key=key):
@@ -177,8 +176,11 @@ class PostpublicationRunAdmissionTests(unittest.TestCase):
         newest = run_record() | {"id": 11, "created_at": "2026-10-28T00:00:00Z",
                                 "conclusion": "failure"}
         candidates = _candidate_runs([{"workflow_runs": [older, newest]}], SOURCE)
+        merged = parse_utc_timestamp("2026-10-26T00:00:00Z", "merge")
+        pr = SourceBinding("merged_pull_request", SOURCE, "v0.22.42", SOURCE,
+                           "release/v0.22.42", "pull_request", 346, merged)
         selected, _ = _newest_candidate([
-            (run, bind_workflow_run(run, SOURCE, "v0.22.42")) for run in candidates
+            (run, bind_workflow_run(run, SOURCE, "v0.22.42", pr)) for run in candidates
         ])
         self.assertEqual(selected["id"], 11)
         jobs = jobs_record(run_id=11)

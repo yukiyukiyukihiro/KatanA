@@ -123,21 +123,9 @@ def _verified_pull_request(source: str, version: str) -> SourceBinding | None:
     return select_merged_pull_request(pull_requests, source, version)
 
 
-def _direct_candidates(source: str, version: str) -> list[tuple[dict, SourceBinding]]:
-    run_pages = _pages(_api_json(
-        f"repos/{REPOSITORY}/actions/workflows/build-and-release.yml/runs?head_sha={source}&per_page=100"
-    ))
-    candidates = []
-    for run in _candidate_runs(run_pages, source):
-        if run.get("event") != "workflow_dispatch":
-            continue
-        candidates.append((run, bind_workflow_run(run, source, version)))
-    return candidates
-
-
 def _pull_request_candidates(source: str, version: str) -> list[tuple[dict, SourceBinding]]:
     pull_request = _verified_pull_request(source, version)
-    if pull_request is None or pull_request.head_branch == f"release/{version}-manual-bump":
+    if pull_request is None:
         return []
     run_pages = _pages(_api_json(
         f"repos/{REPOSITORY}/actions/workflows/build-and-release.yml/runs?branch={pull_request.head_branch}&event=pull_request&head_sha={pull_request.run_head_sha}&per_page=100"
@@ -156,5 +144,5 @@ def _pull_request_candidates(source: str, version: str) -> list[tuple[dict, Sour
 
 def _newest_candidate(candidates: list[tuple[dict, SourceBinding]]) -> tuple[dict, SourceBinding]:
     if not candidates:
-        raise ValueError("no direct or merged-pull-request workflow run matches the published tag")
+        raise ValueError("no merged-pull-request workflow run matches the published tag")
     return max(candidates, key=lambda item: _run_sort_key(item[0], item[1].run_head_sha))

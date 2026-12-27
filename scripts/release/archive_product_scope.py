@@ -7,6 +7,7 @@ import runpy
 import subprocess
 
 from archive_51 import git, verify_scope, SPEC
+from automatic_publication_scope import preserved_archive
 from ci_run_admission import job_history_command
 from ci_run_receipt import make_receipt
 from document_host_io import decode, read, require
@@ -65,11 +66,11 @@ def archive_revision(source, base):
     require(history and git("rev-parse", history[0] + "^1").decode().strip() == source,
             "release is not the parent of the archive")
     archive = history[0]
-    require(not git("diff", "--name-only", archive, "HEAD", "--", "openspec"),
+    require(preserved_archive(git, base, "HEAD"),
             "the merged archive cannot change during CI updates")
     classify = runpy.run_path(str(Path(__file__).with_name("classify-release-change.py")))
     for before, after in zip(history, history[1:]):
-        require(not git("diff", "--name-only", before, after, "--", "openspec")
+        require(preserved_archive(git, before, after)
                 and (classify["release_control_delta"](Path.cwd(), before, after)
                      or merged_maintenance(before, after)),
                 "non-CI changes intervened after archival")

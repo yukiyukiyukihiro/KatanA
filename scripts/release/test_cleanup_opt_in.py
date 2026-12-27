@@ -25,28 +25,12 @@ class CleanupOptInTests(unittest.TestCase):
                              [(row["action"], row["state"]) for row in rows])
             self.assertFalse(rows[0]["detail"]["include_remote"])
 
-    def test_workflow_requires_explicit_true_before_resolution(self):
+    def test_release_retains_branches_even_if_old_input_is_set(self):
         workflow = (ROOT / ".github/workflows/build-and-release.yml").read_text()
-        self.assertIn("cleanup_remote:\n        description:", workflow)
-        self.assertIn("CLEANUP_REMOTE: ${{ github.event.inputs.cleanup_remote }}", workflow)
-        block = workflow.split("      - name: Resolve and clean the published target", 1)[1].split(
-            "      - name: Preserve cleanup receipts", 1)[0]
-        gate = block.index('case "$CLEANUP_REMOTE" in')
-        skipped = block.index("record-skipped-cleanup.py")
-        done = block.index("exit 0", skipped)
-        resolver = block.index("resolve-cleanup-target.py")
-        deletion = block.index("--remote", resolver)
-        self.assertLess(gate, skipped)
-        self.assertLess(skipped, done)
-        self.assertLess(done, resolver)
-        self.assertLess(resolver, deletion)
-
-    def test_workflow_default_false_and_invalid_skip_target_resolution(self):
-        workflow = (ROOT / ".github/workflows/build-and-release.yml").read_text()
-        block = workflow.split("      - name: Resolve and clean the published target", 1)[1].split(
+        block = workflow.split("      - name: Record retained branches", 1)[1].split(
             "      - name: Preserve cleanup receipts", 1)[0]
         shell = "\n".join(line[10:] for line in block.split("        run: |\n", 1)[1].splitlines())
-        for value in (None, "", "false", "0", "TRUE"):
+        for value in (None, "", "false", "0", "TRUE", "true"):
             with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 subprocess.run(["git", "init", "-q", str(root)], check=True)
@@ -59,15 +43,11 @@ class CleanupOptInTests(unittest.TestCase):
                     env["CLEANUP_REMOTE"] = value
                 result = subprocess.run(["bash", "-e", "-c", shell], cwd=root, env=env,
                                         capture_output=True, text=True)
-                if value in (None, "", "false"):
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    receipt, = (root / ".git/katana-cleanup-receipts").glob("*.jsonl")
-                    rows = [json.loads(line) for line in receipt.read_text().splitlines()]
-                    self.assertIn(("remote", "not-requested"),
-                                  [(row["action"], row["state"]) for row in rows])
-                else:
-                    self.assertEqual(result.returncode, 2, result.stderr)
-                    self.assertIn("Invalid cleanup_remote input", result.stderr)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                receipt, = (root / ".git/katana-cleanup-receipts").glob("*.jsonl")
+                rows = [json.loads(line) for line in receipt.read_text().splitlines()]
+                self.assertIn(("remote", "not-requested"),
+                              [(row["action"], row["state"]) for row in rows])
 
 
 if __name__ == "__main__":

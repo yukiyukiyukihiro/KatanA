@@ -37,7 +37,6 @@ The project's release version is updated based on the following criteria:
 ## 4. Release Lifecycle
 
 1. Clear all DoD (Definition of Done) criteria for the target version.
-2. Integrate all changes into the `main` branch.
-3. Update specific version numbers in `Cargo.toml` and other manifest files, then merge the PR.
-4. Create the corresponding Git tag (e.g., `v0.1.0`) and generate release notes.
-5. (If using OpenSpec) Move the relevant OpenSpec tasks for the version to the `archive` directory (fully "freeing" them by removing them from `.gitignore`).
+2. On `release/vX.Y.Z`, prepare the version locally with `KATANA_RELEASE_ISSUE=<number> just VERSION=X.Y.Z release`. Review the signed commit and open a draft PR against `master`.
+3. Complete review and required checks before merging. The release workflow verifies the merge commit, builds all three platforms, and creates the tag and release automatically. Manual dispatch and overwrites are disabled.
+4. (If using OpenSpec) Move the relevant OpenSpec tasks for the version to the `archive` directory (fully "freeing" them by removing them from `.gitignore").

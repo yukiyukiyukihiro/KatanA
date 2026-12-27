@@ -55,7 +55,7 @@ def collect(root: Path, work: Path, run_id: str, run_attempt: str, version: str 
     # 候補から取得した回は版とコミットの抽出だけに使い、採用は実行履歴と配布物で決める。
     actual_version, source = publication_candidate(candidate, run_id, candidate.get("github_run_attempt"), version)
     try:
-        selected, attempt, admitted_source = admit(source, actual_version, work / "run-admission.json", root)
+        selected, attempt, admitted_source = admit(source, actual_version, work / "run-admission.json")
     except ValueError as error:
         raise ValueError(f"publication identity ineligible: {error}") from error
     require((str(selected), str(attempt), admitted_source) == (run_id, run_attempt, source),

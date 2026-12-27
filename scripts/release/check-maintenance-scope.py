@@ -71,18 +71,27 @@ def validate_changes(base_sha, revision, repo, head):
     if git("rev-parse", f"{revision}^{{tree}}") != git("rev-parse", f"{tip}^{{tree}}"):
         raise ValueError("maintenance requires the exact current base and head tree")
     classify = runpy.run_path(str(Path(__file__).with_name("classify-release-change.py")))
+    publication_changed = False
+    product_changed = False
     previous = base_sha
     for commit in git("rev-list", "--first-parent", "--reverse", f"{base_sha}..{tip}").decode().split():
         if git("rev-list", "--parents", "-1", commit).decode().split()[1:] != [previous]:
             raise ValueError("maintenance commits must form a direct chain from the PR base")
         paths = git("diff", "--name-only", "--no-renames", "-z", previous, commit).decode().split("\0")[:-1]
         if RELEASE_WORKFLOW in paths or any(path.startswith("openspec/") for path in paths):
-            raise ValueError("maintenance cannot change publication inputs or archived records")
-        if not classify["release_control_delta"](Path.cwd(), previous, commit):
+            from automatic_publication_scope import isolated_transition
+            if (repo["id"] != 1181564363 or repo["owner"]["id"] != 58550284
+                    or publication_changed or not isolated_transition(previous, commit)):
+                raise ValueError("maintenance cannot change publication inputs or archived records")
+            publication_changed = True
+        elif not classify["release_control_delta"](Path.cwd(), previous, commit):
+            product_changed = True
             if not paths or not all(path.startswith("crates/") and path.endswith(".rs") for path in paths):
                 raise ValueError("separate Rust maintenance from CI-only changes")
             validate_delta(previous, commit, repo)
         previous = commit
+    if publication_changed and product_changed:
+        raise ValueError("publication changes cannot include product changes")
     if previous != tip or tip == base_sha:
         raise ValueError("expected a nonempty maintenance history")
 

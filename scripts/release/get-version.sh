@@ -1,44 +1,28 @@
 #!/bin/bash
 set -euo pipefail
 
-# Usage: ./scripts/release/get-version.sh <event_name> <input_version> <pr_head_ref> <github_ref> <output_file>
+# Usage: ./scripts/release/get-version.sh <event_name> <pr_head_ref> <output_file>
+if [ "$#" -ne 3 ]; then
+    echo "Expected event name, PR head ref, and output file." >&2
+    exit 1
+fi
+
 EVENT_NAME=$1
-INPUT_VERSION=$2
-PR_HEAD_REF=$3
-GITHUB_REF=$4
-GITHUB_OUTPUT=${5:-"/dev/stdout"}
+PR_HEAD_REF=$2
+GITHUB_OUTPUT=$3
 
-VERSION=""
-BARE=""
-
-if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
-    # Manual trigger
-    BARE="${INPUT_VERSION#v}"
-    VERSION="v${BARE}"
-elif [ "${EVENT_NAME}" = "pull_request" ]; then
-    if [[ ! "$PR_HEAD_REF" =~ ^release/v([0-9]+\.[0-9]+\.[0-9]+)(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]]; then
-        echo "Invalid release branch." >&2
-        exit 1
-    fi
-    BARE="${BASH_REMATCH[1]}"
-    VERSION="v${BARE}"
-elif [ "${EVENT_NAME}" = "push" ]; then
-    if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
-        echo "Invalid release tag." >&2
-        exit 1
-    fi
-    TAG="${GITHUB_REF#refs/tags/}"
-    BARE="${TAG#v}"
-    VERSION="${TAG}"
-else
+if [ "${EVENT_NAME}" != "pull_request" ]; then
     echo "Unsupported release event." >&2
     exit 1
 fi
 
-if [[ ! "$BARE" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-    echo "Invalid release version." >&2
+if [[ ! "$PR_HEAD_REF" =~ ^release/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "Invalid release branch." >&2
     exit 1
 fi
+
+BARE="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+VERSION="v${BARE}"
 
 echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 echo "version_bare=${BARE}" >> "${GITHUB_OUTPUT}"

@@ -130,15 +130,6 @@ def _validated_workflow_run(run: object) -> tuple[dict, str]:
     return run, head_sha
 
 
-def _bind_direct_run(run: dict, product_commit: str, version: str,
-                     head_sha: str) -> SourceBinding:
-    if (run.get("event") != "workflow_dispatch" or run.get("head_branch") != "master"
-            or head_sha != product_commit):
-        raise ValueError("direct workflow run is not bound to the published master commit")
-    return SourceBinding("direct_master_dispatch", product_commit, version, head_sha,
-                         "master", "workflow_dispatch")
-
-
 def _bind_pull_request_run(run: dict, product_commit: str, version: str, head_sha: str,
                            pull_request: SourceBinding) -> SourceBinding:
     if (pull_request.kind != "merged_pull_request"
@@ -164,5 +155,5 @@ def bind_workflow_run(run: object, product_commit: str, version: str,
     version = validate_version(version)
     run, head_sha = _validated_workflow_run(run)
     if pull_request is None:
-        return _bind_direct_run(run, product_commit, version, head_sha)
+        raise ValueError("a verified merged pull request is required")
     return _bind_pull_request_run(run, product_commit, version, head_sha, pull_request)
