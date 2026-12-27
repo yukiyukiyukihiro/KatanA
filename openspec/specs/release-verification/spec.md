@@ -10,10 +10,11 @@
 
 The release SHALL admit only verifiable results for the intended source and execution conditions.
 
-#### Scenario: 手動の版更新
+#### Scenario: リリース PR のマージ
 
-- **WHEN** 手動の公開処理が版更新のコミットを生成する
-- **THEN** 起点、版変更、実行、タグ、配布物を照合し、一致しない証跡を拒否する
+- **WHEN** リポジトリ所有者が同じリポジトリの `release/vX.Y.Z` を `master` にマージする
+- **THEN** マージコミット、版、CI の成功、3 OS の配布物を照合した上で、一度だけ自動公開する
+- **AND** 手動実行やタグの push では公開せず、既存のタグや配布物を上書きしない
 
 #### Scenario: 検証結果を再利用する場合
 
