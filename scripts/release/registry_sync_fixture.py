@@ -27,29 +27,13 @@ class RegistrySyncFixture(unittest.TestCase):
         self.script.write_bytes(SCRIPT.read_bytes())
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        for filename in ("winget_submission.py", "sync-winget.sh"):
+        for filename in ("winget_submission.py", "sync-winget.sh", "winget_manifest_urls.py"):
             self.script.with_name(filename).write_bytes(SCRIPT.with_name(filename).read_bytes())
         self._write_command("gh", "#!/usr/bin/env python3\n" + SCRIPT.with_name("winget_read_fixture.py").read_text())
         self.summary = self.root / "step-summary.md"
         self.command_log = self.root / "komac-calls.jsonl"
         self._write_command("shasum", "#!/bin/sh\nprintf '%064d  %s\\n' 0  \"$3\"\n")
-        self._write_command(
-            "komac",
-            "#!/usr/bin/env python3\n"
-            "import json, os, pathlib, sys\n"
-            "args = sys.argv[1:]\n"
-            "safe_args = [arg for arg in args if arg != os.environ.get('WINGET_GH_TOKEN')]\n"
-            "with pathlib.Path(os.environ['KOMAC_LOG']).open('a') as output:\n"
-            " output.write(json.dumps(safe_args) + '\\n')\n"
-            "mode = os.environ.get('KOMAC_MODE', 'success')\n"
-            "if args[0] == 'list' and mode == 'lookup-failure':\n"
-            " print('simulated lookup failure', file=sys.stderr)\n"
-            " sys.exit(17)\n"
-            "if args[0] == 'update' and mode == 'create-ref-failure':\n"
-            " print(os.environ.get('WINGET_GH_TOKEN'), file=sys.stderr)\n"
-            " print('HiroyukiFuruno does not have the correct permissions to execute `CreateRef`', file=sys.stderr)\n"
-            " sys.exit(1)\n",
-        )
+        self._write_command("komac", "#!/usr/bin/env python3\n" + SCRIPT.with_name("komac_fixture.py").read_text())
         self._write_command(
             "update-homebrew.sh",
             "#!/bin/sh\nexit \"${HOMEBREW_HELPER_STATUS:-0}\"\n",
@@ -84,6 +68,7 @@ class RegistrySyncFixture(unittest.TestCase):
                 "GITHUB_STEP_SUMMARY": str(self.summary),
                 "KOMAC_LOG": str(self.command_log),
                 "KOMAC_MODE": komac_mode,
+                "KATANA_SCRATCH_DIR": str(self.root),
                 "HOMEBREW_HELPER_STATUS": homebrew_status,
             }
         )

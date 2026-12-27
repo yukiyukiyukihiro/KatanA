@@ -50,11 +50,15 @@ class SyncExternalTests(RegistrySyncFixture):
         targets = self._targets(self._result())
         self.assertTrue(all(target["status"] == "success" for target in targets.values()))
         calls = [json.loads(line) for line in self.command_log.read_text().splitlines()]
-        self.assertEqual([call[0] for call in calls], ["list", "update"])
+        self.assertEqual([call[0] for call in calls], ["list", "update", "submit"])
         self.assertIn("HiroyukiFuruno.katana-desktop", calls[0])
         self.assertIn("https://github.com/yukiyukiyukihiro/KatanA/releases/download/v0.22.43/KatanA-windows-x86_64.msi", calls[1])
         self.assertIn("https://github.com/yukiyukiyukihiro/KatanA/releases/tag/v0.22.43", calls[1])
-        self.assertIn("--submit", calls[1])
+        self.assertIn("--exit", calls[1])
+        self.assertIn("--output", calls[1])
+        self.assertNotIn("--submit", calls[1])
+        self.assertIn("--yes", calls[2])
+        self.assertFalse(list(self.root.glob("katana-winget.*")))
         self.assertEqual(targets["winget"]["reason"], "submission_completed")
         self.assertIn("WinGet: submission completed", result.stdout.decode())
         self.assertNotIn("WinGet: synchronized", result.stdout.decode())
@@ -74,7 +78,7 @@ class SyncExternalTests(RegistrySyncFixture):
         self.assertIn("| linuxbrew | success | updated |", summary)
         self.assertIn("| winget | success | submission_completed |", summary)
         self.assertIn("::warning title=External registry sync failed::", result.stdout.decode())
-        self.assertEqual([json.loads(line)[0] for line in self.command_log.read_text().splitlines()], ["list", "update"])
+        self.assertEqual([json.loads(line)[0] for line in self.command_log.read_text().splitlines()], ["list", "update", "submit"])
 
     def test_komac_unavailable_after_install_attempt_is_failed(self) -> None:
         result = self._run(komac_available=False)
@@ -113,6 +117,36 @@ class SyncExternalTests(RegistrySyncFixture):
         self.assertIn("::warning title=WinGet同期失敗::", result.stdout.decode())
         self.assertIn("1 failed target(s); product release is not blocked", result.stdout.decode())
         self._assert_secret_not_logged(result.stdout + result.stderr)
+
+    def test_bad_generated_manifest_never_submits(self) -> None:
+        for mode, reason in (
+            ("generation-failure", "manifest_generation_failed"),
+            ("missing-manifest", "manifest_validation_failed"),
+            ("duplicate-url", "manifest_validation_failed"),
+            ("wrong-digest", "manifest_validation_failed"),
+            ("wrong-msi", "manifest_validation_failed"),
+            ("wrong-notes", "manifest_validation_failed"),
+            ("wrong-locale", "manifest_validation_failed"),
+            ("duplicate-installer", "manifest_validation_failed"),
+        ):
+            with self.subTest(mode=mode):
+                self.command_log.write_text("")
+                result = self._run(komac_mode=mode)
+                target = self._targets(self._result())["winget"]
+                self.assertEqual((target["status"], target["reason"]), ("failed", reason))
+                calls = [json.loads(row)[0] for row in self.command_log.read_text().splitlines()]
+                self.assertEqual(calls, ["list", "update"])
+                self.assertFalse(list(self.root.glob("katana-winget.*")))
+                self._assert_secret_not_logged(result.stdout + result.stderr)
+
+    def test_submit_without_pull_request_receipt_is_not_success(self) -> None:
+        for mode in ("unconfirmed", "generation-receipt", "invalid-receipt"):
+            with self.subTest(mode=mode):
+                result = self._run(komac_mode=mode)
+                target = self._targets(self._result())["winget"]
+                self.assertEqual((target["status"], target["reason"]), ("failed", "submission_unconfirmed"))
+                self.assertFalse(list(self.root.glob("katana-winget.*")))
+                self._assert_secret_not_logged(result.stdout + result.stderr)
 
     def _assert_secret_not_logged(self, output: bytes) -> None:
         result_json = (self.artifacts / "external-registry-sync.json").read_bytes()
