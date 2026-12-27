@@ -165,10 +165,8 @@ if [[ "$VERSION" == "0.22.47" ]]; then
         exit 1
     fi
 fi
-if [[ "$VERSION" == "0.22.51" || "$VERSION" == "0.22.52" || "$VERSION" == "0.22.53" ]]; then
-    CHANGE_NAME=v0-22-51-dependency-refresh
-    if [[ "$VERSION" == "0.22.52" ]]; then CHANGE_NAME=v0-22-52-release-backlog; fi
-    if [[ "$VERSION" == "0.22.53" ]]; then CHANGE_NAME=v0-22-53-repair-fullscreen-sidebar-html-scroll; fi
+CHANGE_NAME=$(python3 -B scripts/release/check-openspec-task-phase.py --required-change "$VERSION")
+if [[ -n "$CHANGE_NAME" ]]; then
     if [[ ! -f "openspec/changes/$CHANGE_NAME/tasks.md" ]]; then
         [[ "$TASK_GATE_MODE" == "post-release-evidence" ]] || { error "Missing v$VERSION tasks."; exit 1; }
         python3 -B scripts/release/check-openspec-task-phase.py "$VERSION" "$CHANGE_NAME" \
@@ -181,7 +179,7 @@ for CHANGE_DIR in openspec/changes/v${VERSION_DASHED}-*(N); do
     case "$TASK_GATE_MODE:$CHANGE_NAME" in
         strict:v0-22-43-document-ui-regressions|strict:v0-22-44-document-loading-input-regressions|\
         strict:v0-22-45-update-storage-preflight|strict:v0-22-45-build-identity|\
-        strict:v0-22-46-startup-png-regex|strict:v0-22-47-katana-contained-fixes|strict:v0-22-51-*|strict:v0-22-52-*|strict:v0-22-53-*) ;;
+        strict:v0-22-46-startup-png-regex|strict:v0-22-47-katana-contained-fixes|strict:v0-22-5[1-4]-*) ;;
         strict:*)
             python3 scripts/release/check-openspec-task-completion.py "$CHANGE_DIR/tasks.md" || exit 1
             success "OpenSpec change '$CHANGE_NAME' satisfies the strict task gate."
