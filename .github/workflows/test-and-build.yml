@@ -131,7 +131,7 @@ jobs:
         run: bash .github/scripts/check-docs-change-scope.sh
       - name: Match archived records to the verified product and published source
         id: archive_scope
-        if: github.event_name == 'pull_request' && github.head_ref == 'release/v0.22.52-public-release-evidence' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'release/v0.22.52-public-release-evidence' || github.head_ref == 'release/v0.22.55-public-release-evidence') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
