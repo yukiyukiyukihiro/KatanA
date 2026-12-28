@@ -2,6 +2,14 @@
 
 All notable changes to KatanA Desktop. This file records the changes to KatanA Desktop.
 
+## [0.22.55] - 2026-12-28 12:37:06 (UTC)
+
+### 🐛 Bug Fixes
+
+- Keep all seven preview buttons and their click targets within the window when many document tabs are open, including in full screen.
+- Keep the tab navigation arrows at the right end of the tab bar so only the tabs scroll.
+- Preserve Linux support when updating KatanA Desktop through Homebrew.
+
 ## [0.22.54] - 2026-12-27 19:18:00 (UTC)
 
 ### 🐛 Bug Fixes
