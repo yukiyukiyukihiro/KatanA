@@ -72,8 +72,17 @@ class PublicationCases:
                 cwd=root, env=environment, capture_output=True, check=False, timeout=10,
             )
             self.assertEqual(probe.returncode, 0, "Generator fixture environment is not isolated")
+            command = ["/bin/zsh", "-df", str(updater_source), "v0.22.43", "ab" * 32,
+                       "KatanA-Desktop-0.22.43.dmg", "cd" * 32, "KatanA-linux-x86_64.tar.gz"]
+            for invalid in (command[:-2], command[:-1], command[:-2] + ["0"*64, command[-1]],
+                            command[:-2] + ["bad", command[-1]],
+                            command[:-3] + ["KatanA-Desktop-0.22.42.dmg", *command[-2:]],
+                            command[:-1] + ["KatanA-linux-arm64.tar.gz"], command + ["--unknown"]):
+                failed = subprocess.run(invalid, cwd=root, env=environment, capture_output=True, timeout=15)
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertFalse(captures.exists())
             result = subprocess.run(
-                ["/bin/zsh", "-df", str(updater_source), "v0.22.43", "ab" * 32, "KatanA-Desktop-0.22.43.dmg"],
+                command,
                 cwd=root,
                 env=environment,
                 capture_output=True,
@@ -88,20 +97,39 @@ class PublicationCases:
             rendered = [base64.b64decode(item["content"]).decode("utf-8") for item in payloads]
             expected_step = (
                 'postflight_steps do\n'
-                '    run "/usr/bin/xattr", args: ["-cr", "{{appdir}}/KatanA Desktop.app"]\n'
-                '  end'
+                '      run "/usr/bin/xattr", args: ["-cr", "{{appdir}}/KatanA Desktop.app"]\n'
+                '    end'
             )
-            for cask in rendered:
-                self.assertIn("depends_on macos: :ventura", cask)
+            for cask, token in zip(rendered, ("katana-desktop@0.22.43", "katana-desktop")):
+                self.assertIn(f'cask "{token}" do', cask)
+                self.assertEqual("livecheck do" in cask, "@" not in token)
+                mac, linux = cask.split("  on_linux do")
+                self.assertIn("  on_macos do", mac)
+                self.assertIn("depends_on macos: :ventura", mac)
+                self.assertIn('sha256 "' + "ab"*32 + '"', mac)
+                self.assertIn('sha256 "' + "cd"*32 + '"', linux)
+                self.assertIn("depends_on arch: :x86_64", linux)
+                self.assertIn('binary "KatanA", target: "katana-desktop"', linux)
+                self.assertIn('binary "kdv-office-worker"', linux)
+                self.assertIn("https://github.com/yukiyukiyukihiro/KatanA/releases/download/v0.22.43/KatanA-linux-x86_64.tar.gz", linux)
+                self.assertNotIn("xattr", linux)
+                self.assertNotIn(".tar.gz", mac)
                 self.assertIn(expected_step, cask)
                 self.assertNotIn('depends_on macos: ">= :ventura"', cask)
                 self.assertNotIn("postflight do", cask)
                 self.assertNotIn("system_command", cask)
                 description = re.search(r'^  desc "([^"]+)"', cask, re.MULTILINE).group(1)
                 self.assertLessEqual(len(description), 80)
-                zap_paths = re.findall(r'^    "(~/Library/[^\"]+)",', cask, re.MULTILINE)
+                zap_paths = re.findall(r'^      "(~/Library/[^\"]+)",', cask, re.MULTILINE)
+                self.assertEqual(len(zap_paths), 2)
                 self.assertEqual(zap_paths, sorted(zap_paths))
                 self.assertIn("https://github.com/yukiyukiyukihiro/KatanA/releases/download/v0.22.43/KatanA-Desktop-0.22.43.dmg", cask)
+
+            captures.write_text("")
+            result = subprocess.run([*command, "--version-only"], cwd=root, env=environment,
+                                    text=True, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(captures.read_text()), payloads[0])
 
     def test_homebrew_generator_rejects_placeholder_digest_before_network_or_auth(self) -> None:
         with tempfile.TemporaryDirectory(prefix="katana-homebrew-invalid-digest-") as temporary:
@@ -111,7 +139,7 @@ class PublicationCases:
                 with self.subTest(digest=digest):
                     result = subprocess.run(
                         ["/bin/zsh", "-df", str(ROOT / "scripts/release/update-homebrew.sh"),
-                         "v0.22.43", digest, "KatanA-Desktop-0.22.43.dmg"],
+                         "v0.22.43", digest, "KatanA-Desktop-0.22.43.dmg", "cd"*32, "KatanA-linux-x86_64.tar.gz"],
                         cwd=root, env=environment, capture_output=True, text=True, timeout=15,
                     )
                     self.assertNotEqual(result.returncode, 0)
