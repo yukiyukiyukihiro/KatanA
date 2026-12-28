@@ -88,9 +88,9 @@ def verify_document_phase_order(workflow: str) -> None:
         raise ValueError("build preflight must use approved automatic quality without manual host evidence")
     automatic_gate = publish.find('check-document-fidelity-release-gate.py "${{ needs.preflight.outputs.version_bare }}" automated-release')
     asset_gate = publish.find("check-published-artifact-identity.py")
-    public_commands = [publish.find(command) for command in
-                       ("gh release edit", "gh release upload", "gh release create")]
-    if automatic_gate < 0 or asset_gate < automatic_gate or any(position < 0 or asset_gate > position for position in public_commands):
+    if re.search(r"gh release (?:upload|edit|delete)", workflow) or workflow.count("gh release create") != 1:
+        raise ValueError("publication must only create a new release")
+    if not 0 <= automatic_gate < asset_gate < publish.find("gh release create"):
         raise ValueError("automatic task and all-asset identity checks must succeed before public release")
     if "--scope automated-release --phase prepublish --build-manifests ." not in publish:
         raise ValueError("publication must verify all generated current-source payload identities")

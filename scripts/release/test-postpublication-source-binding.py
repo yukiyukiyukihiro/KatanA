@@ -88,11 +88,12 @@ class PostpublicationSourceBindingTests(unittest.TestCase):
         self.assertEqual(run_binding.tag, VERSION)
         self.assertEqual(run_binding.run_head_sha, HEAD)
 
-    def test_direct_master_dispatch_remains_bound_to_product_commit(self) -> None:
-        binding = bind_workflow_run(direct_run(), DIRECT_SOURCE, VERSION)
-        self.assertEqual(binding.kind, "direct_master_dispatch")
-        self.assertEqual(binding.product_commit, DIRECT_SOURCE)
-        self.assertEqual(binding.run_head_sha, DIRECT_SOURCE)
+    def test_rejects_direct_master_dispatch_even_at_matching_product_commit(self) -> None:
+        with self.assertRaises(ValueError):
+            bind_workflow_run(direct_run(), DIRECT_SOURCE, VERSION)
+        binding = bind_merged_pull_request(pull_request_record(), SOURCE, VERSION)
+        with self.assertRaises(ValueError):
+            bind_workflow_run(pull_request_run() | {"event": "workflow_dispatch"}, SOURCE, VERSION, binding)
 
     def test_rejects_wrong_tag_version_or_unmerged_or_mismatched_pull_request(self) -> None:
         for mutation in (

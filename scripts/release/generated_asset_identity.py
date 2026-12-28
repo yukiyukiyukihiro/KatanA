@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import re
+import sys
 from pathlib import Path
 
 from document_host_io import fields, integer, read, require, sha
@@ -111,7 +112,11 @@ def verify_build_record(platform: str, value: object, assets: Path, version: str
 def verify_payloads(assets: Path, targets: dict, version: str) -> None:
     identity = module("_downloaded_archive_identity", "check-published-artifact-identity.py")
     identity.check_portable(assets, targets)
-    identity.check_dmg(assets / f"KatanA-Desktop-{validate_version(version).removeprefix('v')}.dmg", targets["macos-arm64"])
+    if sys.platform == "linux":
+        from portable_dmg import check_dmg
+    else:
+        check_dmg = identity.check_dmg
+    check_dmg(assets / f"KatanA-Desktop-{validate_version(version).removeprefix('v')}.dmg", targets["macos-arm64"])
     identity.check_msi(assets / "KatanA-windows-x86_64.msi", targets["windows-x86_64"])
     architecture = module("_downloaded_archive_architecture", "verify-binary-architecture.py")
     for platform, filename in (("macos", "KatanA-macOS.zip"), ("linux", "KatanA-linux-x86_64.tar.gz"),

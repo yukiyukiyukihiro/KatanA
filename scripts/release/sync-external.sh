@@ -37,57 +37,12 @@ record_target() {
     fi
 }
 
-run_brew_updater() {
-    local target=$1 artifact=$2 sha256=$3 updater=$4
-    local updater_output updater_status http_status
-    if updater_output=$("$updater" "$TAG" "$sha256" "$(basename "$artifact")" 2>&1); then
-        record_target "$target" success updated
-    else
-        updater_status=$?
-        http_status=""
-        # WHY: helperの生出力には機密が混入し得るため、数値の失敗情報だけを残す。
-        if [[ "$updater_output" =~ \(HTTP\ ([1-5][0-9][0-9])\) ]]; then
-            http_status="${BASH_REMATCH[1]}"
-        fi
-        record_target "$target" failed updater_failed "$updater_status" "$http_status"
-        echo "${target} updater diagnostic: exit=${updater_status}, http=${http_status:-unknown}"
-    fi
-    unset updater_output
-}
-
-sync_brew_target() {
-    local target=$1
-    local artifact_pattern=$2
-    local updater=$3
-    local token=${HOMEBREW_KATANA_GIT_TOKEN:-}
-    local artifact sha256
-
-    if [[ -z "$token" ]]; then
-        record_target "$target" skipped token_not_configured
-        return
-    fi
-    if [[ ! -f "$updater" ]]; then
-        record_target "$target" failed updater_unavailable
-        return
-    fi
-
-    artifact=$(find "$ARTIFACTS_DIR" -maxdepth 1 -type f -name "$artifact_pattern" -print | sort -V | tail -1)
-    if [[ -z "$artifact" ]]; then
-        record_target "$target" skipped artifact_missing
-        return
-    fi
-    if ! sha256=$(shasum -a 256 "$artifact" 2>/dev/null | awk '{print $1}') || [[ -z "$sha256" ]]; then
-        record_target "$target" failed checksum_failed
-        return
-    fi
-    run_brew_updater "$target" "$artifact" "$sha256" "$updater"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/sync-brew.sh"
 
 mkdir -p "$ARTIFACTS_DIR"
 echo "🌏 Syncing with external registries for ${TAG}..."
 
-sync_brew_target homebrew 'KatanA-Desktop-*.dmg' ./scripts/release/update-homebrew.sh
-sync_brew_target linuxbrew 'KatanA-linux-*.tar.gz' ./scripts/release/update-linuxbrew.sh
+sync_brew_packages
 
 PACKAGE_ID="HiroyukiFuruno.katana-desktop"
 MSI_URL="https://github.com/yukiyukiyukihiro/KatanA/releases/download/${TAG}/KatanA-windows-x86_64.msi"
@@ -99,7 +54,13 @@ elif [[ ! -f "${ARTIFACTS_DIR}/KatanA-windows-x86_64.msi" ]]; then
 else
     source "$(dirname "${BASH_SOURCE[0]}")/sync-winget.sh"
     if ! command -v komac >/dev/null 2>&1; then
-        brew install komac >/dev/null 2>&1 || true
+        if [[ "$(uname -s)" == "Linux" ]]; then
+            if komac_path=$("$(dirname "${BASH_SOURCE[0]}")/install-linux-komac.sh"); then
+                export PATH="$(dirname "$komac_path"):${PATH}"
+            fi
+        else
+            brew install komac >/dev/null 2>&1 || true
+        fi
     fi
 
     if ! command -v komac >/dev/null 2>&1; then

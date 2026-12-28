@@ -100,7 +100,7 @@ class PublicationIdentityTests(unittest.TestCase):
         workflow = (root / ".github/workflows/build-and-release.yml").read_text()
         publish = workflow.split("  publish:", 1)[1]
         self.assertLess(publish.index("collect-artifacts.sh"), publish.index("check-published-artifact-identity.py"))
-        self.assertLess(publish.index("check-published-artifact-identity.py"), publish.index("Create or Update GitHub Release"))
+        self.assertLess(publish.index("check-published-artifact-identity.py"), publish.index("Create GitHub Release"))
         self.assertIn("check_dmg(dmgs[0]", (root / "scripts/release/check-published-artifact-identity.py").read_text())
         self.assertIn("check_msi(assets /", (root / "scripts/release/check-published-artifact-identity.py").read_text())
 

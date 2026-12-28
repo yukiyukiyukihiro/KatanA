@@ -3,10 +3,7 @@
 # =============================================================================
 # Fully automated multi-platform release pipeline.
 #
-# Triggers:
-#   1. release/vX.Y.Z branch merged into master  ← primary flow
-#   2. Push of a version tag (v*)                ← legacy/emergency
-#   3. Manual dispatch via `gh workflow run`     ← one-off/hotfix
+# 同一リポジトリの release/vX.Y.Z を master に統合したときだけ公開する。
 #
 # Flow (merge trigger):
 #   1. preflight: Extract version from branch name → validate → extract release notes
@@ -50,29 +47,6 @@ on:
       - '.agent/**'
       - '.agents/**'
       - '.github/**'
-  push:
-    tags:
-      - 'v*'
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to release (e.g. 0.18.1 or v0.18.1)'
-        required: true
-      force:
-        description: 'Force overwrite existing release/tag'
-        required: false
-        default: false
-        type: boolean
-      reuse_existing_version:
-        description: 'Release an already-merged version without changing version files'
-        required: false
-        default: false
-        type: boolean
-      cleanup_remote:
-        description: 'Opt in to guarded deletion of the published release branch'
-        required: false
-        default: false
-        type: boolean
 
 env:
   CARGO_INCREMENTAL: 0
@@ -80,113 +54,37 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  reviewed_version:
-    name: Generate reviewed version
-    if: github.actor_id == '58550284' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && !inputs.reuse_existing_version
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      commit_sha: ${{ steps.bump.outputs.commit_sha }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Determine version
-        id: version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ github.event.inputs.version }}
-          RELEASE_HEAD: ${{ github.event.pull_request.head.ref }}
-          RELEASE_REF: ${{ github.ref }}
-        run: |
-          ./scripts/release/get-version.sh \
-            "$EVENT_NAME" \
-            "$INPUT_VERSION" \
-            "$RELEASE_HEAD" \
-            "$RELEASE_REF" \
-            "$GITHUB_OUTPUT"
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          components: llvm-tools-preview
-
-      - name: Bump version and push
-        id: bump
-        # WHY: A failed artifact publication must be replayable without mutating its merged source.
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.reuse_existing_version != 'true')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUMP_VERSION: ${{ steps.version.outputs.version_bare }}
-        run: |
-          ./scripts/release/bump-version.sh "$BUMP_VERSION"
-          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Record manual bump transition
-        id: manual_bump_transition
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.reuse_existing_version != 'true'
-        env:
-          TRANSITION_VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          python3 -B scripts/release/manual_bump_transition.py --version "$TRANSITION_VERSION" --record "$RUNNER_TEMP/transition.json"
-
-      - name: Upload manual bump transition
-        if: steps.manual_bump_transition.outputs.present == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: manual-bump-transition-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/transition.json
-          if-no-files-found: error
-
   preflight:
     name: Preflight Check
-    needs: reviewed_version
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-      actions: write
-    if: |
-      !cancelled() &&
-      ((github.event_name == 'workflow_dispatch' && !inputs.reuse_existing_version && needs.reviewed_version.result == 'success') ||
-       ((github.event_name != 'workflow_dispatch' || inputs.reuse_existing_version) && needs.reviewed_version.result == 'skipped')) &&
-      github.actor_id == '58550284' && (
-        github.event_name == 'workflow_dispatch' ||
-        github.event_name == 'push' ||
-        (github.event_name == 'pull_request' &&
-          github.event.pull_request.merged == true &&
-          startsWith(github.event.pull_request.head.ref, 'release/v') &&
-          !endsWith(github.event.pull_request.head.ref, '-manual-bump') &&
-          github.event.pull_request.number != 423)
-      )
+      actions: read
+    if: >-
+      github.actor_id == '58550284' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.event.pull_request.merge_commit_sha == github.sha &&
+      startsWith(github.event.pull_request.head.ref, 'release/v')
     outputs:
       version: ${{ steps.version.outputs.version }}
       version_bare: ${{ steps.version.outputs.version_bare }}
-      commit_sha: ${{ needs.reviewed_version.outputs.commit_sha || github.sha }}
+      commit_sha: ${{ github.event.pull_request.merge_commit_sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.reviewed_version.outputs.commit_sha || github.sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
 
       - name: Determine version
         id: version
         env:
           EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ github.event.inputs.version }}
           RELEASE_HEAD: ${{ github.event.pull_request.head.ref }}
-          RELEASE_REF: ${{ github.ref }}
         run: |
-          ./scripts/release/get-version.sh \
-            "$EVENT_NAME" \
-            "$INPUT_VERSION" \
-            "$RELEASE_HEAD" \
-            "$RELEASE_REF" \
-            "$GITHUB_OUTPUT"
+          ./scripts/release/get-version.sh "$EVENT_NAME" "$RELEASE_HEAD" "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -200,8 +98,16 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4
           fallback: none
 
-      - name: Install native hook contract tools
-        run: brew install lefthook just
+      - name: Install Linux release check tools
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: just
+          fallback: none
+      - name: Install Linux hook contract tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh python3-venv
+          npm install --global lefthook@2.3.3
 
       - name: Cache Cargo registry & build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -215,26 +121,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-preflight-
 
-      - name: Verify manual release source CI
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REUSE_EXISTING_VERSION: ${{ github.event.inputs.reuse_existing_version }}
-        run: |
-          SOURCE_SHA=$(git rev-parse HEAD)
-          OPTIONS=()
-          if [[ "$REUSE_EXISTING_VERSION" != 'true' ]]; then
-            OPTIONS=(--dispatch-if-missing)
-          fi
-          scripts/release/verify-version-bump-ci.sh "$SOURCE_SHA" --required "$RUNNER_TEMP/manual-ci-receipt.json" "${OPTIONS[@]}"
-      - name: Preserve manual source CI receipt
-        if: always() && github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: manual-source-ci-receipt
-          path: ${{ runner.temp }}/manual-ci-receipt.json
-          if-no-files-found: error
-
+      - name: Prepare locked dependencies for offline checks
+        run: cargo fetch --locked --target x86_64-unknown-linux-gnu
       - name: Run release preflight logic
         # WHY: check-pr-ready が preflight を内包するため、同じ公開検査を二重実行しない。
         env:
@@ -272,12 +160,10 @@ jobs:
           ref: ${{ needs.preflight.outputs.commit_sha }}
           fetch-depth: 0
       - name: Verify CI gate for version bump merge
-        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/release/verify-version-bump-ci.sh "${{ github.event.pull_request.merge_commit_sha }}" --required "$RUNNER_TEMP/merged-ci.json"
       - name: Preserve merged source CI receipt
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: merged-source-ci-${{ github.run_attempt }}
@@ -353,14 +239,14 @@ jobs:
           RELEASE_VERSION_BARE: ${{ needs.preflight.outputs.version_bare }}
         run: |
           python3 scripts/release/record-generated-artifact-identity.py --root . --version "$RELEASE_VERSION" --platform macos --main "target/release/bundle/osx/KatanA Desktop.app/Contents/MacOS/KatanA" --worker "target/release/bundle/osx/KatanA Desktop.app/Contents/MacOS/kdv-office-worker" --asset target/release/KatanA-macOS.zip --asset "target/release/KatanA-Desktop-$RELEASE_VERSION_BARE.dmg" --output tmp/identity-macos.json
+          python3 -B scripts/release/verify_build_dmg.py tmp/identity-macos.json "target/release/KatanA-Desktop-$RELEASE_VERSION_BARE.dmg"
       - name: Upload generated macOS payload identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-identity-macos
           path: tmp/identity-macos.json
-          if-no-files-found: error
       - name: Upload macOS Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-macos
           path: |
@@ -449,12 +335,6 @@ jobs:
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           python3 scripts/release/record-generated-artifact-identity.py --root . --version "$RELEASE_VERSION" --platform linux --main target/release/KatanA --worker target/release/kdv-office-worker --asset target/release/KatanA-linux-x86_64.tar.gz --output tmp/identity-linux.json
-      - name: Upload generated Linux payload identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: artifacts-identity-linux
-          path: tmp/identity-linux.json
-          if-no-files-found: error
       - name: Smoke launch packaged Linux app
         id: linux_startup_smoke
         run: |
@@ -475,8 +355,13 @@ jobs:
             tmp/trash/*-startup.*/heartbeat.txt
             tmp/trash/*-startup.*/startup.log
           if-no-files-found: error
+      - name: Upload generated Linux payload identity
+        uses: ./.github/actions/upload-release-artifact
+        with:
+          name: artifacts-identity-linux
+          path: tmp/identity-linux.json
       - name: Upload Linux Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-linux
           path: target/release/KatanA-linux-x86_64.tar.gz
@@ -530,13 +415,6 @@ jobs:
         shell: bash
         run: |
           python scripts/release/record-generated-artifact-identity.py --root . --version "$RELEASE_VERSION" --platform windows --main target/release/KatanA.exe --worker target/release/kdv-office-worker.exe --asset KatanA-windows-x86_64.zip --asset KatanA-windows-x86_64.msi --output tmp/identity-windows.json
-      - name: Upload generated Windows payload identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: artifacts-identity-windows
-          path: tmp/identity-windows.json
-          if-no-files-found: error
-
       - name: Smoke launch packaged Windows app
         id: windows_startup_smoke
         shell: pwsh
@@ -691,8 +569,14 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+      - name: Upload generated Windows payload identity
+        uses: ./.github/actions/upload-release-artifact
+        with:
+          name: artifacts-identity-windows
+          path: tmp/identity-windows.json
+
       - name: Upload Windows Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-windows
           path: |
@@ -834,7 +718,7 @@ jobs:
       published: ${{ steps.publication.outcome == 'success' }}
     needs: [preflight, source_ci, build_macos, smoke_macos, build_linux, build_windows]
     if: always() && !cancelled() && needs.preflight.result == 'success' && needs.source_ci.result == 'success' && needs.build_macos.result == 'success' && needs.smoke_macos.result == 'success' && needs.build_linux.result == 'success' && needs.build_windows.result == 'success'
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
@@ -846,7 +730,6 @@ jobs:
           ref: ${{ needs.preflight.outputs.commit_sha }}
           fetch-depth: 0
       - name: Recheck the current source and CI before downloading candidates
-        if: github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.preflight.outputs.commit_sha }}
@@ -858,10 +741,13 @@ jobs:
           for platform in macos linux windows; do
             mv "artifacts-identity-$platform/identity-$platform.json" "artifacts-identity-$platform/identity.json"
           done
+      - name: Install publication identity tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip-standalone libdigest-sha-perl zsh
+          command -v 7zz
       - name: Organize Artifacts
         run: ./scripts/release/collect-artifacts.sh release-files
-      - name: Install publication identity tools
-        run: brew install sevenzip
       - name: Verify generated publication identities
         env:
           GH_TOKEN: ${{ github.token }}
@@ -877,40 +763,16 @@ jobs:
           tmp/release-evidence-python/bin/python scripts/release/check-document-fidelity-release-gate.py "${{ needs.preflight.outputs.version_bare }}" automated-release --root .
           tmp/release-evidence-python/bin/python scripts/release/check-published-artifact-identity.py --root . --assets release-files --version "${{ needs.preflight.outputs.version }}" --scope automated-release --phase prepublish --build-manifests .
 
-      # 二段階の公開では最初に配布候補を検証し、同じ実行の公開ジョブを再実行して確定する。
-      - name: Stage verified candidate for a publication retry
-        id: staged
-        if: github.event_name == 'pull_request' && github.run_attempt == 1 && contains(github.event.pull_request.body, '<!-- stage-verified-release -->')
-        run: echo 'Candidate verified. Re-run Publish Release to verify the retained builds and publish.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Create or Update GitHub Release
+      - name: Create GitHub Release
         id: publication
-        if: steps.staged.outcome == 'skipped'
         env:
-          FORCE: ${{ github.event.inputs.force }}
           GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preflight.outputs.version }}
+          SHA: ${{ needs.preflight.outputs.commit_sha }}
         run: |
-          TAG="${{ needs.preflight.outputs.version }}"
-          TITLE="KatanA Desktop ${TAG}"
-          NOTES="release-notes/RELEASE_NOTES.md"
           FILES=(release-files/*)
-          SHA="${{ needs.preflight.outputs.commit_sha }}"
-          
-          if [[ "$GITHUB_EVENT_NAME" != push ]]; then
-            python3 -B scripts/release/assert-publication-head.py "$RUNNER_TEMP/publish-ci.json" "$SHA" "$TAG"
-          fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$FORCE" != true ]]; then
-              echo "::error::Release already exists"
-              exit 1
-            fi
-            echo "⚠️ Release $TAG already exists. Updating..."
-            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES" --target "$SHA"
-            gh release upload "$TAG" "${FILES[@]}" --clobber
-          else
-            echo "✨ Creating new release $TAG..."
-            gh release create "$TAG" --title "$TITLE" --notes-file "$NOTES" --target "$SHA" "${FILES[@]}"
-          fi
+          python3 -B scripts/release/assert-publication-head.py "$RUNNER_TEMP/publish-ci.json" "$SHA" "$TAG"
+          gh release create "$TAG" --title "KatanA Desktop $TAG" --notes-file release-notes/RELEASE_NOTES.md --target "$SHA" "${FILES[@]}"
 
       - name: Attest Artifacts
         if: steps.publication.outcome == 'success'
@@ -944,64 +806,20 @@ jobs:
     if: needs.publish.result == 'success' && needs.publish.outputs.published == 'true' && !cancelled()
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: read
-      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
-        with:
-          tool: just,cargo-deny@0.22.3
-          fallback: none
-      - name: Install pinned cleanup tool
-        run: cargo install cargo-sweep --version 0.8.0 --locked
-      - name: Install normal hook dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y zsh python3-venv clang lld libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libfreetype-dev libfontconfig-dev gcc g++ pkg-config libdbus-1-dev mesa-vulkan-drivers vulkan-tools xvfb
-          bun install --global lefthook@2.3.3
-          docker compose version
-          lefthook install
-      - name: Resolve and clean the published target
+      - name: Record retained branches
         env:
-          GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           VERSION: ${{ needs.preflight.outputs.version_bare }}
           PUBLISHED: ${{ needs.preflight.outputs.commit_sha }}
-          SOURCE_PR: ${{ github.event.pull_request.number }}
-          CLEANUP_REMOTE: ${{ github.event.inputs.cleanup_remote }}
         run: |
-          case "$CLEANUP_REMOTE" in
-            ""|false)
-              python3 -B scripts/release/record-skipped-cleanup.py --controller "$PWD" \
-                --repository "$REPOSITORY" --version "$VERSION" --published "$PUBLISHED"
-              exit 0
-              ;;
-            true) ;;
-            *) echo "Invalid cleanup_remote input" >&2; exit 2 ;;
-          esac
-          PR_OPTIONS=()
-          if [[ -n "$SOURCE_PR" ]]; then
-            PR_OPTIONS=("--pull-request" "$SOURCE_PR")
-          fi
-          TARGET=$(python3 -B scripts/release/resolve-cleanup-target.py \
-            --repository "$REPOSITORY" --version "$VERSION" --published "$PUBLISHED" "${PR_OPTIONS[@]}")
-          BRANCH=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["branch"])' "$TARGET")
-          EXPECTED=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["expected"])' "$TARGET")
-          MERGE_COMMIT=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["merge_commit"])' "$TARGET")
-          PULL_REQUEST=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["pull_request"])' "$TARGET")
-          python3 -B scripts/release/run-release-cleanup.py \
-            --root "$PWD" --controller "$PWD" --repository "$REPOSITORY" \
-            --version "$VERSION" --branch "$BRANCH" --expected "$EXPECTED" --published "$PUBLISHED" \
-            --merge-commit "$MERGE_COMMIT" --pull-request "$PULL_REQUEST" --remote
+          python3 -B scripts/release/record-skipped-cleanup.py --controller "$PWD" \
+            --repository "$REPOSITORY" --version "$VERSION" --published "$PUBLISHED"
       - name: Preserve cleanup receipts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

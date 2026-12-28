@@ -18,7 +18,7 @@ package-windows:
 dmg: package-mac
     @FORCE={{FORCE}} scripts/build/dmg.sh {{VERSION}}
 
-# Prepare a local release (usage: KATANA_RELEASE_ISSUE=123 just VERSION=x.y.z release)
+# Prepare a local release on a release branch (usage: KATANA_RELEASE_ISSUE=123 just VERSION=x.y.z release)
 release: version-required
     @scripts/release/bump-version.sh {{VERSION}}
     @echo ""
@@ -26,19 +26,6 @@ release: version-required
     @echo "   Next steps:"
     @echo "   1. Review changes (git diff)"
     @echo "   2. Create a PR to master"
-
-# Manually trigger the release workflow on GitHub Actions (emergency use only)
-release-trigger: version-required
-    @echo "Triggering GitHub Actions release workflow for v{{VERSION}}..."
-    @BOOL_FORCE="false"; \
-    if [ "{{FORCE}}" = "1" ]; then \
-        BOOL_FORCE="true"; \
-        echo "⚠️ Force mode enabled (clobbering existing release)"; \
-    fi; \
-    gh workflow run build-and-release.yml -f version={{VERSION}} -f force=$BOOL_FORCE
-    @echo ""
-    @echo "✅ Workflow triggered! Monitor progress with:"
-    @echo "   gh run watch --repo HiroyukiFuruno/KatanA"
 
 # Run preflight release checks without publishing (usage: just VERSION=x.y.z release-preflight)
 release-preflight: version-required

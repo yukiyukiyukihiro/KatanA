@@ -34,7 +34,12 @@ class FutureIdentityWorkflowTests(unittest.TestCase):
             upload = upload.split("      - name:", 1)[0]
             self.assertNotIn("version_bare ==", upload)
             self.assertIn(f"name: artifacts-identity-{platform}", upload)
-            self.assertIn("if-no-files-found: error", upload)
+            self.assertIn("uses: ./.github/actions/upload-release-artifact", upload)
+            self.assertIn(f"path: tmp/identity-{platform}.json", upload)
+            self.assertNotIn("if:", upload)
+            if platform != "macos":
+                self.assertLess(workflow.index(f"Smoke launch packaged {label} app"),
+                                workflow.index(f"Upload generated {label} payload identity"))
         self.assertIn('--asset "target/release/KatanA-Desktop-$RELEASE_VERSION_BARE.dmg"', workflow)
 
     def test_all_identity_checks_precede_public_mutation_and_42_approval_stays(self):
@@ -42,7 +47,7 @@ class FutureIdentityWorkflowTests(unittest.TestCase):
         publish = workflow.split("  publish:\n", 1)[1]
         self.assertLess(publish.index("Normalize generated payload identity filenames"), publish.index("collect-artifacts.sh"))
         self.assertLess(publish.index("collect-artifacts.sh"), publish.index("check-generated-artifact-identity.py"))
-        self.assertLess(publish.index("check-generated-artifact-identity.py"), publish.index("Create or Update GitHub Release"))
+        self.assertLess(publish.index("check-generated-artifact-identity.py"), publish.index("Create GitHub Release"))
         old = publish.split("      - name: Verify downloaded publication executable identities\n", 1)[1]
         old = old.split("      - name:", 1)[0]
         self.assertIn("if: needs.preflight.outputs.version_bare == '0.22.42'", old)
@@ -56,15 +61,16 @@ class FutureIdentityWorkflowTests(unittest.TestCase):
         job = readiness.split("  published-asset-identity:\n", 1)[1]
         self.assertIn("head_repository.full_name == github.repository", job)
         self.assertIn("github.event.workflow_run.event == 'pull_request'", job)
-        self.assertIn("github.event.workflow_run.head_branch == 'master'", job)
+        self.assertNotIn("workflow_dispatch", job)
+        self.assertIn("startsWith(github.event.workflow_run.head_branch, 'release/v')", job)
         self.assertNotIn("contents: write", job)
         self.assertNotIn("actions: write", job)
         self.assertNotIn("workflow_run.conclusion", job)
         self.assertIn("--phase postpublication", job)
         self.assertIn('--run-id "$BUILD_RUN" --run-attempt "$BUILD_ATTEMPT"', job)
         self.assertNotIn("/assets/", job.split("path: |", 1)[1])
-        from postpublication_run_admission import REQUIRED_JOBS
-        self.assertEqual(REQUIRED_JOBS, {"Preflight Check", "Build Linux", "Build macOS", "Build Windows",
+        from publication_jobs import REQUIRED_JOBS
+        self.assertEqual(REQUIRED_JOBS, {"Preflight Check", "Confirm merged source CI", "Build Linux", "Build macOS", "Build Windows",
                                          "Smoke macOS (x86_64)", "Smoke macOS (arm64)", "Publish Release"})
 
 

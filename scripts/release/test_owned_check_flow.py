@@ -10,17 +10,17 @@ TOOLS_ENTRY = "run: brew install lefthook just"
 
 
 def verify_tools_before_readiness(workflow: str):
-    native_job = workflow.split("  build_macos:", 1)[0]
-    tools = native_job.find(TOOLS_ENTRY)
-    readiness = native_job.find("./scripts/release/check-pr-ready.sh")
-    runner = "runs-on: macos-latest"
-    if "  release-check:" in native_job:
-        runner = "runs-on: ${{ needs.local-evidence.result == 'success' && needs.local-evidence.outputs.proof != '' && 'ubuntu-latest' || 'macos-latest' }}"
-        for command in ("tool: just", "sudo apt-get install -y zsh", "npm install --global lefthook@2.3.3"):
-            if not 0 <= native_job.find(command) < readiness:
-                raise ValueError("Linux readiness requires the same hook tools")
-    if runner not in native_job or tools < 0 or readiness < tools:
-        raise ValueError("native hook contract tools must be installed before readiness")
+    checks = ["tool: just", "sudo apt-get install -y zsh python3-venv", "npm install --global lefthook@2.3.3"]
+    if "  release-check:" in workflow:
+        job = workflow.split("  release-check:", 1)[1]
+        checks += [TOOLS_ENTRY, "runs-on: ${{ needs.local-evidence.result == 'success' && needs.local-evidence.outputs.proof != '' && 'ubuntu-latest' || 'macos-latest' }}"]
+    else:
+        job = workflow.split("  preflight:", 1)[1].split("  source_ci:", 1)[0]
+        checks += ["runs-on: ubuntu-24.04", "cargo fetch --locked --target x86_64-unknown-linux-gnu"]
+    readiness = job.find("./scripts/release/check-pr-ready.sh")
+    for command in checks:
+        if not 0 <= job.find(command) < readiness:
+            raise ValueError(f"missing readiness prerequisite: {command}")
 
 
 class OwnedCheckFlowTests(unittest.TestCase):
@@ -39,8 +39,11 @@ class OwnedCheckFlowTests(unittest.TestCase):
             with self.subTest(name=name):
                 workflow = (ROOT / ".github/workflows" / name).read_text()
                 verify_tools_before_readiness(workflow)
-                with self.assertRaises(ValueError):
-                    verify_tools_before_readiness(workflow.replace(TOOLS_ENTRY, "run: echo skipped"))
+                tools = ["tool: just", "zsh python3-venv", "lefthook@2.3.3"]
+                tools.append(TOOLS_ENTRY if name == "release-readiness.yml" else "cargo fetch --locked")
+                for tool in tools:
+                    with self.subTest(tool=tool), self.assertRaises(ValueError):
+                        verify_tools_before_readiness(workflow.replace(tool, "echo skipped"))
 
 
 if __name__ == "__main__":

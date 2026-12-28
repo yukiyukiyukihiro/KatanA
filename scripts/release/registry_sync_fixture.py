@@ -1,5 +1,6 @@
 """Contract tests for optional external registry synchronization orchestration."""
 
+import hashlib
 import json
 import os
 import shlex
@@ -27,12 +28,11 @@ class RegistrySyncFixture(unittest.TestCase):
         self.script.write_bytes(SCRIPT.read_bytes())
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        for filename in ("winget_submission.py", "sync-winget.sh", "winget_manifest_urls.py"):
+        for filename in ("sync-brew.sh", "winget_submission.py", "sync-winget.sh", "winget_manifest_urls.py"):
             self.script.with_name(filename).write_bytes(SCRIPT.with_name(filename).read_bytes())
         self._write_command("gh", "#!/usr/bin/env python3\n" + SCRIPT.with_name("winget_read_fixture.py").read_text())
         self.summary = self.root / "step-summary.md"
         self.command_log = self.root / "komac-calls.jsonl"
-        self._write_command("shasum", "#!/bin/sh\nprintf '%064d  %s\\n' 0  \"$3\"\n")
         self._write_command("komac", "#!/usr/bin/env python3\n" + SCRIPT.with_name("komac_fixture.py").read_text())
         self._write_command(
             "update-homebrew.sh",
@@ -45,8 +45,12 @@ class RegistrySyncFixture(unittest.TestCase):
             in_project=True,
         )
         self._write_command("brew", "#!/bin/sh\nexit 0\n")
-        for name in ("KatanA-Desktop-1.dmg", "KatanA-linux-x86_64.tar.gz", "KatanA-windows-x86_64.msi"):
-            (self.artifacts / name).write_bytes(b"test artifact")
+        checksums = []
+        for name in ("KatanA-Desktop-0.22.43.dmg", "KatanA-linux-x86_64.tar.gz", "KatanA-windows-x86_64.msi"):
+            value = b"test artifact" if name.endswith(".msi") else name.encode()
+            (self.artifacts / name).write_bytes(value)
+            checksums.append(f"{hashlib.sha256(value).hexdigest()}  {name}\n")
+        (self.artifacts / "checksums.txt").write_text("".join(checksums))
 
     def _write_command(self, name: str, content: str, *, in_project: bool = False) -> None:
         path = (self.project / "scripts/release" / name) if in_project else (self.bin / name)
@@ -57,6 +61,7 @@ class RegistrySyncFixture(unittest.TestCase):
         self,
         *,
         configured: bool = True,
+        version: str = "0.22.43",
         komac_mode: str = "success",
         homebrew_status: str = "0",
         komac_available: bool = True,
@@ -83,7 +88,7 @@ class RegistrySyncFixture(unittest.TestCase):
             self._write_command("python3", "#!/bin/sh\nexec " + shlex.quote(sys.executable) + ' "$@"\n')
             environment["PATH"] = os.pathsep.join((str(self.bin), "/usr/bin", "/bin"))
         return subprocess.run(
-            ["bash", str(self.script), "0.22.43", "v0.22.43", str(self.artifacts)],
+            ["bash", str(self.script), version, "v0.22.43", str(self.artifacts)],
             cwd=self.project,
             env=environment,
             capture_output=True,

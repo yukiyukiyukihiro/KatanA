@@ -1,5 +1,6 @@
 """Pure policy contracts; synthetic records are not public-release evidence."""
 from pathlib import Path
+import re
 import subprocess
 import unittest
 
@@ -9,9 +10,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def pull_request_trigger(content):
-    if content.count(b"\n  pull_request:\n") != 1 or content.count(b"\n  push:\n") != 1:
+    if content.count(b"\n  pull_request:\n") != 1:
         raise ValueError("release trigger is missing or duplicated")
-    return content.split(b"\n  pull_request:\n", 1)[1].split(b"\n  push:\n", 1)[0]
+    # 旧版は次のイベント、現行版は次のトップレベルキーが PR 条件の終端になる。
+    trigger = content.split(b"\n  pull_request:\n", 1)[1]
+    return re.split(rb"\n(?=  \S|\S)", trigger, maxsplit=1)[0].rstrip(b"\n")
 
 
 def allowed_release_trigger(baseline, current):
@@ -95,7 +98,7 @@ class ScopePolicyTest(unittest.TestCase):
                                   check=True, capture_output=True).stdout
         current = subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{path}"],
                                  check=True, capture_output=True).stdout
-        # WHY: 公開後記録のPRがrelease対象外であることを固定し、手動入力の追加は許容する。
+        # 公開後記録の PR が引き続き公開対象外であることを確認する。
         for content in (current, (ROOT / path).read_bytes()):
             self.assertEqual(content.count(b"\njobs:"), 1)
             self.assertEqual(baseline.count(b"\njobs:"), 1)
@@ -108,10 +111,11 @@ class ScopePolicyTest(unittest.TestCase):
         self.assertTrue(all(path.startswith(("openspec/", "evidence/", "scripts/", ".github/"))
                             for path in permitted))
 
-    def test_release_path_filter_stays_exact_when_manual_inputs_change(self):
-        baseline = b"name: release\non:\n  pull_request:\n    types: [closed]\n    paths-ignore:\n      - 'openspec/**'\n  push:\n    tags: [v*]\n  workflow_dispatch:\n    inputs:\n      version: {}\n"
-        added = baseline.replace(b"      version: {}", b"      cleanup_remote: {}\n      version: {}")
-        self.assertEqual(pull_request_trigger(baseline), pull_request_trigger(added))
+    def test_release_path_filter_stays_exact_after_removing_other_events(self):
+        baseline = b"name: release\non:\n  pull_request:\n    types: [closed]\n    paths-ignore:\n      - 'openspec/**'\n  push:\n    tags: [v*]\n"
+        current = baseline.split(b"\n  push:")[0] + b"\n\nenv:\n  CI: true\n"
+        self.assertTrue(allowed_release_trigger(baseline, current))
+        self.assertFalse(allowed_release_trigger(baseline, current.replace(b"'openspec/**'", b"'extra/**'")))
         ignored_audit = baseline.replace(b"    paths-ignore:\n", b"    paths-ignore:\n      - 'deny.toml'\n")
         self.assertTrue(allowed_release_trigger(baseline, ignored_audit))
         for changed in (baseline.replace(b"'openspec/**'", b"'source/**'"),

@@ -19,18 +19,12 @@ class CleanupWorkflowTests(unittest.TestCase):
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", job)
         self.assertIn("fetch-depth: 0", job)
 
-    def test_normal_owner_tools_and_target_binding_precede_cleanup(self):
+    def test_release_audit_preserves_remote_branches(self):
         job = self.job()
-        owner = job.index("lefthook install")
-        resolve = job.index("scripts/release/resolve-cleanup-target.py")
-        execute = job.index("scripts/release/run-release-cleanup.py")
-        self.assertLess(owner, resolve)
-        self.assertLess(resolve, execute)
-        for required in ("docker compose version", "cargo-deny@0.22.3", "setup-bun@",
-                         '"--pull-request" "$SOURCE_PR"', '--expected "$EXPECTED"', "--remote",
-                         '--merge-commit "$MERGE_COMMIT"', '--pull-request "$PULL_REQUEST"'):
-            self.assertIn(required, job)
-        for forbidden in ("--no-verify", "--force", "LEFTHOOK: 0", "continue-on-error"):
+        self.assertIn("contents: read", job)
+        self.assertIn("record-skipped-cleanup.py", job)
+        for forbidden in ("contents: write", "resolve-cleanup-target.py", "run-release-cleanup.py",
+                          "git push", "--remote", "continue-on-error", "cleanup_remote"):
             self.assertNotIn(forbidden, job)
 
     def test_receipts_are_collected_even_after_cleanup_failure(self):
@@ -47,7 +41,9 @@ class CleanupWorkflowTests(unittest.TestCase):
         self.assertIn('"$RELEASE_HEAD"', script)
         self.assertNotIn("${{ github.event.pull_request.head.ref }}", script)
         self.assertIn("FILES=(release-files/*)", source)
-        self.assertIn('gh release upload "$TAG" "${FILES[@]}" --clobber', source)
+        self.assertIn('gh release create "$TAG"', source)
+        self.assertIn('--target "$SHA" "${FILES[@]}"', source)
+        self.assertNotIn("--clobber", source)
 
 
 if __name__ == "__main__":

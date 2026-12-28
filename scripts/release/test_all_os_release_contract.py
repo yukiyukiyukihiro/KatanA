@@ -22,7 +22,7 @@ def require_all_platforms(workflow: str) -> None:
     if "      target:\n" in workflow or "github.event.inputs.target" in workflow:
         raise ValueError("release workflow must not select a single platform")
     for job in ("build_macos", "smoke_macos", "build_linux", "build_windows"):
-        # 版生成専用ジョブをスキップする通常公開でも、全OSを必ず検査する。
+        # 公開前検査の成功後に全 OS のビルドと起動試験を要求する。
         conditions = re.findall(r"(?m)^    if: *(.*)$", job_section(workflow, job))
         required = "!cancelled() && needs.preflight.result == 'success'"
         if job == "smoke_macos":
@@ -48,7 +48,7 @@ def require_publication_contract(workflow: str) -> None:
             rf"(?ms)^      - name: Upload {platform} Artifacts\n(.*?)(?=^      - |\Z)",
             job_section(workflow, job),
         )
-        if upload is None or "uses: actions/upload-artifact@" not in upload.group(1):
+        if upload is None or "uses: ./.github/actions/upload-release-artifact\n" not in upload.group(1):
             raise ValueError(f"publication artifact upload missing: {platform}")
         for asset in assets:
             # build用identity内の同名assetでは、実upload欠落を満たせない。
@@ -88,13 +88,11 @@ class AllOsReleaseContractTests(unittest.TestCase):
         self.assertNotEqual(altered, workflow)
         require_all_platforms(altered)
 
-    def test_trigger_has_no_legacy_target_argument(self) -> None:
+    def test_recipe_prepares_the_pull_request_without_publishing(self) -> None:
         recipe = (ROOT / "just/release.just").read_text(encoding="utf-8")
-        self.assertNotIn("-f target=", recipe)
-        self.assertIn(
-            "gh workflow run build-and-release.yml -f version={{VERSION}} -f force=$BOOL_FORCE",
-            recipe,
-        )
+        self.assertIn("scripts/release/bump-version.sh", recipe)
+        for command in ("release-trigger", "gh workflow run", "gh release", "-f target="):
+            self.assertNotIn(command, recipe)
 
     def test_publication_rejects_partial_or_unverified_release(self) -> None:
         workflow = WORKFLOW.read_text(encoding="utf-8")
