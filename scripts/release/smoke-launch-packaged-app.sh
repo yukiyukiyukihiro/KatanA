@@ -8,7 +8,6 @@ EXECUTABLE="${2:-}"
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 mkdir -p "$ROOT_DIR/tmp/trash"
 EVIDENCE_DIR=$(mktemp -d "$ROOT_DIR/tmp/trash/$(date +%Y-%m-%d-%H%M%S)-startup.XXXXXX")
-HEARTBEAT=$(mktemp -t katana-startup-heartbeat.XXXXXX)
 LOG_PATH=$(mktemp -t katana-startup-log.XXXXXX)
 CONFIG_DIR=$(mktemp -d -t katana-startup-config.XXXXXX)
 MAX_RSS_MIB=${KATANA_EMPTY_WORKSPACE_MAX_RSS_MIB:-512}
@@ -19,6 +18,9 @@ MAIN_PID=""
 source "$(dirname "${BASH_SOURCE[0]}")/startup-heartbeat.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/packaged-process-identity.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/startup-process-cleanup.sh"
+
+# Linuxのheartbeatだけは高速なtmpfsを優先し、証跡は既存cleanupで回収する。
+HEARTBEAT=$(startup_heartbeat_tempfile)
 
 EXPECTED_EXECUTABLE=$(packaged_canonical_path "$EXECUTABLE")
 EXPECTED_SHA256=$(packaged_sha256 "$EXPECTED_EXECUTABLE")
