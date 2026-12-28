@@ -27,6 +27,7 @@ class InventoryWiringTests(unittest.TestCase):
     def test_tool_installers_share_the_pinned_coverage_compatible_revision(self) -> None:
         cases = (("release-readiness.yml", "release-check", "Install Linux release check tools", "just"),
                  ("release-readiness.yml", "release-check", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
+                 ("build-and-release.yml", "preflight", "Install Linux release check tools", "just"),
                  ("build-and-release.yml", "preflight", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
                  ("test-and-build.yml", "docs-scope", "Install audit tool for advisory reason-only scope", "cargo-deny@0.22.3"),
                  ("test-and-build.yml", "test", "Install just", "just"),

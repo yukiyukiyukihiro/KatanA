@@ -34,7 +34,12 @@ class FutureIdentityWorkflowTests(unittest.TestCase):
             upload = upload.split("      - name:", 1)[0]
             self.assertNotIn("version_bare ==", upload)
             self.assertIn(f"name: artifacts-identity-{platform}", upload)
-            self.assertIn("if-no-files-found: error", upload)
+            self.assertIn("uses: ./.github/actions/upload-release-artifact", upload)
+            self.assertIn(f"path: tmp/identity-{platform}.json", upload)
+            self.assertNotIn("if:", upload)
+            if platform != "macos":
+                self.assertLess(workflow.index(f"Smoke launch packaged {label} app"),
+                                workflow.index(f"Upload generated {label} payload identity"))
         self.assertIn('--asset "target/release/KatanA-Desktop-$RELEASE_VERSION_BARE.dmg"', workflow)
 
     def test_all_identity_checks_precede_public_mutation_and_42_approval_stays(self):

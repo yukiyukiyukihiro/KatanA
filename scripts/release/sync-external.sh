@@ -99,7 +99,13 @@ elif [[ ! -f "${ARTIFACTS_DIR}/KatanA-windows-x86_64.msi" ]]; then
 else
     source "$(dirname "${BASH_SOURCE[0]}")/sync-winget.sh"
     if ! command -v komac >/dev/null 2>&1; then
-        brew install komac >/dev/null 2>&1 || true
+        if [[ "$(uname -s)" == "Linux" ]]; then
+            if komac_path=$("$(dirname "${BASH_SOURCE[0]}")/install-linux-komac.sh"); then
+                export PATH="$(dirname "$komac_path"):${PATH}"
+            fi
+        else
+            brew install komac >/dev/null 2>&1 || true
+        fi
     fi
 
     if ! command -v komac >/dev/null 2>&1; then

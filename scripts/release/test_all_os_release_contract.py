@@ -48,7 +48,7 @@ def require_publication_contract(workflow: str) -> None:
             rf"(?ms)^      - name: Upload {platform} Artifacts\n(.*?)(?=^      - |\Z)",
             job_section(workflow, job),
         )
-        if upload is None or "uses: actions/upload-artifact@" not in upload.group(1):
+        if upload is None or "uses: ./.github/actions/upload-release-artifact\n" not in upload.group(1):
             raise ValueError(f"publication artifact upload missing: {platform}")
         for asset in assets:
             # build用identity内の同名assetでは、実upload欠落を満たせない。

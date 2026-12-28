@@ -1,0 +1,31 @@
+name: Upload and confirm release artifact
+description: Confirm the registered artifact before the producer step finishes.
+inputs:
+  name:
+    description: Release artifact name
+    required: true
+  path:
+    description: Paths to upload
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        UPLOAD_ID: ${{ steps.upload.outputs.artifact-id }}
+        UPLOAD_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        UPLOAD_NAME: ${{ inputs.name }}
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          python -B scripts/release/verify_upload.py
+        else
+          python3 -B scripts/release/verify_upload.py
+        fi
