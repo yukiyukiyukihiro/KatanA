@@ -56,7 +56,7 @@ env:
 jobs:
   preflight:
     name: Preflight Check
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
@@ -98,8 +98,16 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-llvm-cov@0.9.4
           fallback: none
 
-      - name: Install native hook contract tools
-        run: brew install lefthook just
+      - name: Install Linux release check tools
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: just
+          fallback: none
+      - name: Install Linux hook contract tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh python3-venv
+          npm install --global lefthook@2.3.3
 
       - name: Cache Cargo registry & build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -113,6 +121,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-preflight-
 
+      - name: Prepare locked dependencies for offline checks
+        run: cargo fetch --locked --target x86_64-unknown-linux-gnu
       - name: Run release preflight logic
         # WHY: check-pr-ready が preflight を内包するため、同じ公開検査を二重実行しない。
         env:
@@ -229,14 +239,14 @@ jobs:
           RELEASE_VERSION_BARE: ${{ needs.preflight.outputs.version_bare }}
         run: |
           python3 scripts/release/record-generated-artifact-identity.py --root . --version "$RELEASE_VERSION" --platform macos --main "target/release/bundle/osx/KatanA Desktop.app/Contents/MacOS/KatanA" --worker "target/release/bundle/osx/KatanA Desktop.app/Contents/MacOS/kdv-office-worker" --asset target/release/KatanA-macOS.zip --asset "target/release/KatanA-Desktop-$RELEASE_VERSION_BARE.dmg" --output tmp/identity-macos.json
+          python3 -B scripts/release/verify_build_dmg.py tmp/identity-macos.json "target/release/KatanA-Desktop-$RELEASE_VERSION_BARE.dmg"
       - name: Upload generated macOS payload identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-identity-macos
           path: tmp/identity-macos.json
-          if-no-files-found: error
       - name: Upload macOS Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-macos
           path: |
@@ -325,12 +335,6 @@ jobs:
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           python3 scripts/release/record-generated-artifact-identity.py --root . --version "$RELEASE_VERSION" --platform linux --main target/release/KatanA --worker target/release/kdv-office-worker --asset target/release/KatanA-linux-x86_64.tar.gz --output tmp/identity-linux.json
-      - name: Upload generated Linux payload identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: artifacts-identity-linux
-          path: tmp/identity-linux.json
-          if-no-files-found: error
       - name: Smoke launch packaged Linux app
         id: linux_startup_smoke
         run: |
@@ -351,8 +355,13 @@ jobs:
             tmp/trash/*-startup.*/heartbeat.txt
             tmp/trash/*-startup.*/startup.log
           if-no-files-found: error
+      - name: Upload generated Linux payload identity
+        uses: ./.github/actions/upload-release-artifact
+        with:
+          name: artifacts-identity-linux
+          path: tmp/identity-linux.json
       - name: Upload Linux Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-linux
           path: target/release/KatanA-linux-x86_64.tar.gz
@@ -406,13 +415,6 @@ jobs:
         shell: bash
         run: |
           python scripts/release/record-generated-artifact-identity.py --root . --version "$RELEASE_VERSION" --platform windows --main target/release/KatanA.exe --worker target/release/kdv-office-worker.exe --asset KatanA-windows-x86_64.zip --asset KatanA-windows-x86_64.msi --output tmp/identity-windows.json
-      - name: Upload generated Windows payload identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: artifacts-identity-windows
-          path: tmp/identity-windows.json
-          if-no-files-found: error
-
       - name: Smoke launch packaged Windows app
         id: windows_startup_smoke
         shell: pwsh
@@ -567,8 +569,14 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+      - name: Upload generated Windows payload identity
+        uses: ./.github/actions/upload-release-artifact
+        with:
+          name: artifacts-identity-windows
+          path: tmp/identity-windows.json
+
       - name: Upload Windows Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload-release-artifact
         with:
           name: artifacts-windows
           path: |
@@ -710,7 +718,7 @@ jobs:
       published: ${{ steps.publication.outcome == 'success' }}
     needs: [preflight, source_ci, build_macos, smoke_macos, build_linux, build_windows]
     if: always() && !cancelled() && needs.preflight.result == 'success' && needs.source_ci.result == 'success' && needs.build_macos.result == 'success' && needs.smoke_macos.result == 'success' && needs.build_linux.result == 'success' && needs.build_windows.result == 'success'
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
@@ -733,10 +741,13 @@ jobs:
           for platform in macos linux windows; do
             mv "artifacts-identity-$platform/identity-$platform.json" "artifacts-identity-$platform/identity.json"
           done
+      - name: Install publication identity tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip-standalone libdigest-sha-perl zsh
+          command -v 7zz
       - name: Organize Artifacts
         run: ./scripts/release/collect-artifacts.sh release-files
-      - name: Install publication identity tools
-        run: brew install sevenzip
       - name: Verify generated publication identities
         env:
           GH_TOKEN: ${{ github.token }}
