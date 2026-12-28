@@ -24,6 +24,16 @@ if ! grep -Fq -- 'python3 scripts/release/verify-ci-run.py --sha "$COMMIT_SHA" -
     exit 1
 fi
 
+if grep -Fq -- '--dispatch-if-missing' "$GATE_SCRIPT" || grep -Fq -- 'gh workflow run test-and-build.yml' "$GATE_SCRIPT"; then
+    printf '[ERROR] Version-bump CI gate must not dispatch CI runs.\n' >&2
+    exit 1
+fi
+
+if /bin/bash "$GATE_SCRIPT" 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' --required receipt extra >/dev/null 2>&1; then
+    printf '[ERROR] Version-bump CI gate must reject extra arguments.\n' >&2
+    exit 1
+fi
+
 (
     git() {
         if [[ "$1" == "diff" ]]; then

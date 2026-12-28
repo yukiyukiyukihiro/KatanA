@@ -11,7 +11,7 @@ def candidate():
     run = run_record()
     receipt = dict(source_commit=SHA, repository=REPO, workflow=run["path"], run_id=42, run_attempt=2)
     runs = [dict(event="push", headSha=SHA, createdAt="2026-12-22T07:38:09Z", databaseId=42)]
-    return dict(receipt=receipt, source=SHA, master=SHA, latest=run, runs=runs, refs=[], tag="v0.22.52", force=False)
+    return dict(receipt=receipt, source=SHA, master=SHA, latest=run, runs=runs, refs=[], tag="v0.22.52")
 
 
 class PublicationHead(unittest.TestCase):
@@ -30,13 +30,11 @@ class PublicationHead(unittest.TestCase):
             with self.subTest(fields=list(changes)), self.assertRaises(ValueError):
                 check(**(data | changes))
 
-    def test_existing_tag_only_by_explicit_force_on_same_commit(self):
+    def test_existing_tag_is_always_rejected(self):
         ref = {"ref": "refs/tags/v0.22.52", "object": {"sha": SHA}}
         data = candidate() | {"refs": [ref]}
         with self.assertRaises(ValueError):
             check(**data)
-        data["force"] = True
-        check(**data)
         ref["object"]["sha"] = "b"*40
         with self.assertRaises(ValueError):
             check(**data)

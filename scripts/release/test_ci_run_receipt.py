@@ -120,20 +120,19 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.make(run=dispatch, jobs=jobs)
 
-    def test_manual_gate_is_after_bump_and_mandatory(self):
+    def test_release_uses_automatic_source_ci_gate_only(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/build-and-release.yml").read_text()
-        step = workflow.split("      - name: Verify manual release source CI", 1)[1].split(
-            "      - name: Preserve manual source CI receipt", 1)[0]
-        self.assertIn("if: github.event_name == 'workflow_dispatch'", step)
-        self.assertIn('git rev-parse HEAD', step)
-        self.assertIn('--required "$RUNNER_TEMP/manual-ci-receipt.json"', step)
-        self.assertLess(workflow.index("      - name: Bump version and push"),
-                        workflow.index("      - name: Verify manual release source CI"))
+        self.assertNotIn("workflow_dispatch:", workflow)
+        self.assertNotIn("Verify manual release source CI", workflow)
+        self.assertNotIn("Record manual bump transition", workflow)
+        self.assertIn("source_ci:", workflow)
+        self.assertIn('scripts/release/verify-version-bump-ci.sh "${{ github.event.pull_request.merge_commit_sha }}"', workflow)
+        self.assertIn('--required "$RUNNER_TEMP/publish-ci.json"', workflow)
         gate = (root / "scripts/release/verify-version-bump-ci.sh").read_text()
         self.assertIn('[[ "$REQUIRED" != "--required" ]]', gate)
-        self.assertIn('--dispatch-if-missing', gate)
-        self.assertIn('gh workflow run test-and-build.yml --ref master', gate)
+        self.assertNotIn('--dispatch-if-missing', gate)
+        self.assertNotIn('gh workflow run test-and-build.yml', gate)
         self.assertIn('Master changed during CI verification', gate)
 
 

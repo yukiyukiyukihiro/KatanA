@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 
+startup_heartbeat_tempfile() {
+    if [[ "$(uname -s)" == "Linux" && -d /dev/shm && -w /dev/shm ]]; then
+        if mktemp "/dev/shm/katana-startup-heartbeat.XXXXXX" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    mktemp -t katana-startup-heartbeat.XXXXXX
+}
+
 heartbeat_frame() {
     local heartbeat="$1"
     local frame

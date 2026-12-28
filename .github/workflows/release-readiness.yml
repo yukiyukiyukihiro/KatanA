@@ -191,8 +191,8 @@ jobs:
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch != 'release/v0.22.47-scratch-hotfix-task-401' &&
-      ((github.event.workflow_run.event == 'pull_request' && startsWith(github.event.workflow_run.head_branch, 'release/v')) ||
-       (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'master'))
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'release/v')
     runs-on: macos-latest
     permissions:
       contents: read
@@ -211,7 +211,17 @@ jobs:
           BUILD_RUN: ${{ github.event.workflow_run.id }}
           BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
-          attempted="$(gh api "repos/${{ github.repository }}/actions/runs/$BUILD_RUN/attempts/$BUILD_ATTEMPT/jobs?per_page=100" --jq '[.jobs[] | select(.name == "Publish Release")] | if length != 1 then error("publication job is missing or ambiguous") elif .[0].conclusion != "skipped" and ([.[0].steps[] | select(.name == "Create or Update GitHub Release")] | length) != 1 then error("publication step is missing or ambiguous") else [.[0].steps[] | select(.name == "Create or Update GitHub Release" and .status == "completed" and .conclusion != "skipped")] | length end')"
+          # 開始判定は旧名も読む。公開の成否と対象版は後続の照合で確定する。
+          attempted="$(gh api "repos/${{ github.repository }}/actions/runs/$BUILD_RUN/attempts/$BUILD_ATTEMPT/jobs?per_page=100" --jq '
+            [.jobs[] | select(.name == "Publish Release")] |
+            if length != 1 then error("publication job is missing or ambiguous")
+            elif .[0].conclusion == "skipped" then 0
+            else
+              [.[0].steps[] | select(.name == "Create GitHub Release" or .name == "Create or Update GitHub Release")] |
+              if length != 1 then error("publication step is missing or ambiguous")
+              elif .[0].status == "completed" and .[0].conclusion != "skipped" then 1
+              else 0 end
+            end')"
           echo "attempted=$([[ "$attempted" -gt 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Install publication identity tools
         if: steps.publication.outputs.attempted == 'true'

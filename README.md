@@ -85,10 +85,10 @@ The goal of KatanA is to provide a **simple, fast, and workspace-oriented Markdo
 #### Homebrew (Recommended for macOS)
 
 ```sh
-brew tap yukiyukiyukihiro/katana && brew install --cask katana-desktop
+brew install --cask yukiyukiyukihiro/katana/katana-desktop
 ```
 
-No additional steps required — the app is ready to use immediately.
+The same cask works on macOS and Linux. No additional steps are required.
 
 #### Manual Download (macOS)
 
@@ -126,7 +126,18 @@ You can also download the files manually from the [Releases page](https://github
 #### Homebrew (Recommended)
 
 ```sh
-brew tap yukiyukiyukihiro/katana && brew install katana-desktop
+brew install --cask yukiyukiyukihiro/katana/katana-desktop
+```
+
+Run `katana-desktop` in a graphical session. The Linux x86_64 package also installs
+`kdv-office-worker`. Both executables in v0.22.54 require glibc 2.43 or later.
+Check your system with `getconf GNU_LIBC_VERSION`.
+
+If you already use the Linux formula, you can keep using it. Choose one
+installation method because both provide the same commands.
+
+```sh
+brew install --formula yukiyukiyukihiro/katana/katana-desktop
 ```
 
 #### Manual Download (Linux)

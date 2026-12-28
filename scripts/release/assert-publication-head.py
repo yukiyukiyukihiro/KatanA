@@ -1,6 +1,5 @@
 """公開直前に検証した master と最新 CI が引き続き同一かを確認する。"""
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,7 +11,7 @@ from publication_candidates import _api_object
 from published_git_source import git_workspace_version
 
 
-def check(receipt, source, master, latest, runs, refs, tag, force):
+def check(receipt, source, master, latest, runs, refs, tag):
     require(master == receipt["source_commit"] == source, "master changed before publication")
     require(receipt["repository"] == REPOSITORY and receipt["workflow"] == WORKFLOW,
             "source verification belongs to a different repository or workflow")
@@ -24,9 +23,7 @@ def check(receipt, source, master, latest, runs, refs, tag, force):
             == receipt["run_id"], "a newer source CI run exists")
     require(isinstance(refs, list), "release refs unavailable")
     existing = [row for row in refs if row["ref"] == f"refs/tags/{tag}"]
-    if existing:
-        require(force and len(existing) == 1 and existing[0]["object"]["sha"] == source,
-                "publication tag already exists or points elsewhere")
+    require(not existing, "publication tag already exists or points elsewhere")
 
 
 def main():
@@ -44,8 +41,7 @@ def main():
     refs = json.loads(subprocess.check_output([
         "gh", "api", f"repos/{REPOSITORY}/git/matching-refs/tags/{tag}"], timeout=60))
     master = _api_object(f"repos/{REPOSITORY}/git/ref/heads/master")["object"]["sha"]
-    force = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.environ.get("FORCE") == "true"
-    check(receipt, source, master, latest, runs, refs, tag, force)
+    check(receipt, source, master, latest, runs, refs, tag)
     print(f"Verified source={source} CI={receipt['run_id']}/{receipt['run_attempt']} tree={receipt['source_tree']}")
 
 

@@ -74,11 +74,21 @@ PYTHONDONTWRITEBYTECODE=1 python3 "${ROOT_DIR}/scripts/release/test-macos-stale-
 bash "${ROOT_DIR}/scripts/release/test-startup-evidence-retention.sh"
 bash "${ROOT_DIR}/scripts/release/test-packaged-process-identity.sh"
 bash -n "${ROOT_DIR}/scripts/build/package-mac.sh"
-HEARTBEAT=$(mktemp -t katana-heartbeat-contract.XXXXXX)
+source "$HEARTBEAT_HELPER"
+HEARTBEAT=$(startup_heartbeat_tempfile)
 cleanup_heartbeat_contract() { rm -f "$HEARTBEAT"; }
 trap cleanup_heartbeat_contract EXIT
-source "$HEARTBEAT_HELPER"
-
+if [[ "$(uname -s)" == "Linux" && -d /dev/shm && -w /dev/shm ]]; then
+    [[ "$HEARTBEAT" == /dev/shm/katana-startup-heartbeat.* ]] || {
+        echo "FAIL: Linux heartbeat must use /dev/shm: $HEARTBEAT" >&2
+        exit 1
+    }
+else
+    [[ "$HEARTBEAT" != /dev/shm/katana-startup-heartbeat.* ]] || {
+        echo "FAIL: heartbeat did not use the platform temporary directory" >&2
+        exit 1
+    }
+fi
 printf 'first-frame\nframe=1\n' >"$HEARTBEAT"
 if require_heartbeat_advance "$HEARTBEAT" 1; then
     echo "FAIL: stalled heartbeat regression accepted a static frame" >&2
@@ -149,10 +159,13 @@ assert_contains "$WORKFLOW" 'mv "$ZIP_PATH" "$STALE_DIR/"'
 assert_contains "$SMOKE_SCRIPT" '[[ "$(uname -m)" == "arm64" ]]'
 assert_contains "$SMOKE_SCRIPT" '[[ "$(uname -m)" == "x86_64" ]]'
 assert_contains "$SMOKE_SCRIPT" 'startup-heartbeat.sh'
+assert_contains "$SMOKE_SCRIPT" 'startup_heartbeat_tempfile'
 assert_contains "$SMOKE_SCRIPT" 'packaged-process-identity.sh'
 assert_contains "$SMOKE_SCRIPT" 'packaged_find_matching_pid'
 assert_contains "$SMOKE_SCRIPT" 'packaged_verify_process_identity'
 assert_contains "$IDENTITY_HELPER" 'packaged_process_image'
+assert_contains "$HEARTBEAT_HELPER" 'katana-startup-heartbeat.XXXXXX'
+assert_contains "$HEARTBEAT_HELPER" '/dev/shm'
 assert_contains "$HEARTBEAT_HELPER" 'require_heartbeat_advance'
 assert_contains "$HEARTBEAT_HELPER" 'UI heartbeat stalled after first frame'
 assert_not_contains "$WORKFLOW" 'APPLE_CERTIFICATE_P12_BASE64'

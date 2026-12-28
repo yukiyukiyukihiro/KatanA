@@ -9,7 +9,7 @@ macOS, Windows, Linux 向けの高速・軽量なMarkdownワークスペース �
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/HiroyukiFuruno/KatanA/actions/workflows/test-and-build.yml/badge.svg)](https://github.com/HiroyukiFuruno/KatanA/actions/workflows/test-and-build.yml)
 [![Latest Release](https://img.shields.io/github/v/release/HiroyukiFuruno/KatanA)](https://github.com/HiroyukiFuruno/KatanA/releases/latest)
-[![Homebrew](https://img.shields.io/badge/homebrew-cask-orange?logo=homebrew)](https://github.com/HiroyukiFuruno/homebrew-katana)
+[![Homebrew](https://img.shields.io/badge/homebrew-cask-orange?logo=homebrew)](https://github.com/yukiyukiyukihiro/homebrew-katana)
 ![Platform: macOS | Windows | Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
 
 [English](README.md) | 日本語
@@ -85,10 +85,10 @@ KatanAの目標は、**シンプルで高速、ワークスペース指向のMar
 #### Homebrew（macOS推奨）
 
 ```sh
-brew tap HiroyukiFuruno/KatanA && brew install --cask katana-desktop
+brew install --cask yukiyukiyukihiro/katana/katana-desktop
 ```
 
-追加の手順は不要で、すぐに使い始められます。
+macOSとLinuxで同じCaskを利用できます。追加の手順は不要です。
 
 #### 手動ダウンロード (macOS)
 
@@ -126,7 +126,18 @@ winget install HiroyukiFuruno.katana-desktop
 #### Homebrew (推奨)
 
 ```sh
-brew tap HiroyukiFuruno/KatanA && brew install katana-desktop
+brew install --cask yukiyukiyukihiro/katana/katana-desktop
+```
+
+Linux x86_64 のデスクトップ環境で `katana-desktop` を実行すると、アプリが起動します。
+同梱の `kdv-office-worker` とアプリ本体は、v0.22.54 ではどちらも glibc 2.43 以上が必要です。
+`getconf GNU_LIBC_VERSION` でお使いの環境のバージョンを確認できます。
+
+従来の Linux 用 Formula も引き続き利用できます。Cask と同じコマンドを提供するため、
+どちらか一方をインストールしてください。
+
+```sh
+brew install --formula yukiyukiyukihiro/katana/katana-desktop
 ```
 
 #### 手動ダウンロード (Linux)

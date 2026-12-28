@@ -74,7 +74,7 @@ def startup(jobs, run, platform, job):
 
 
 def evidence(run, jobs, items, attempts):
-    require(run["path"] == WORKFLOW and run["event"] in {"workflow_dispatch", "pull_request", "push"}
+    require(run["path"] == WORKFLOW and run["event"] == "pull_request"
             and all(run[key]["full_name"] == REPOSITORY for key in ("repository", "head_repository")),
             "unexpected workflow or repository")
     require(set(attempts) == set(PLATFORMS), "incomplete attempt map")

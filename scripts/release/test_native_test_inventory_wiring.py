@@ -12,17 +12,12 @@ def pinned_installer(source, job, step, tool):
     if job_match is None:
         raise ValueError("installer job missing")
     body = job_match.group(1)
-    if step is None:
-        pattern = r"(?ms)^      - uses: taiki-e/install-action@([^\s#]+)(?:[^\n]*)\n(.*?)(?=^      - |\Z)"
-    else:
-        pattern = rf"(?ms)^      - name: {re.escape(step)}\n(.*?)(?=^      - |\Z)"
+    pattern = rf"(?ms)^      - name: {re.escape(step)}\n(.*?)(?=^      - |\Z)"
     matches = list(re.finditer(pattern, body))
     if len(matches) != 1:
         raise ValueError("installer step missing or duplicated")
     block = matches[0].group(0)
     use = re.findall(r"(?m)^        uses: taiki-e/install-action@([0-9a-f]{40})(?:[ \t]+#.*)?[ \t]*$", block)
-    if step is None:
-        use = re.findall(r"(?m)^      - uses: taiki-e/install-action@([0-9a-f]{40})(?:[ \t]+#.*)?[ \t]*$", block)
     if len(use) != 1 or f"          tool: {tool}\n" not in block or "          fallback: none\n" not in block:
         raise ValueError("installer pin, tool, or fallback is invalid")
     return use[0]
@@ -32,8 +27,9 @@ class InventoryWiringTests(unittest.TestCase):
     def test_tool_installers_share_the_pinned_coverage_compatible_revision(self) -> None:
         cases = (("release-readiness.yml", "release-check", "Install Linux release check tools", "just"),
                  ("release-readiness.yml", "release-check", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
+                 ("build-and-release.yml", "preflight", "Install Linux release check tools", "just"),
                  ("build-and-release.yml", "preflight", "Install release validation tools", "cargo-deny@0.22.3,cargo-llvm-cov@0.9.4"),
-                 ("build-and-release.yml", "cleanup_default", None, "just,cargo-deny@0.22.3"),
+                 ("test-and-build.yml", "docs-scope", "Install audit tool for advisory reason-only scope", "cargo-deny@0.22.3"),
                  ("test-and-build.yml", "test", "Install just", "just"),
                  ("test-and-build.yml", "test", "Install coverage tool", "cargo-llvm-cov@0.9.4"),
                  ("test-and-build.yml", "lint", "Install just", "just"),
@@ -43,6 +39,10 @@ class InventoryWiringTests(unittest.TestCase):
             with self.subTest(workflow=filename, job=job, step=step):
                 source = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
                 revisions.append(pinned_installer(source, job, step, tool))
+        for filename in {case[0] for case in cases}:
+            source = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
+            actual = re.findall(r"(?m)^ +(?:- )?uses: taiki-e/install-action@", source)
+            self.assertEqual(len(actual), sum(case[0] == filename for case in cases), filename)
         self.assertEqual(len(set(revisions)), 1, "installer revisions must agree across jobs")
 
     def test_windows_native_listing_has_a_bounded_standard_pipe_reader(self) -> None:

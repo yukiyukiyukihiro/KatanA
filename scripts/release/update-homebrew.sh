@@ -1,85 +1,43 @@
 #!/bin/zsh
-# =============================================================================
-# KatanA — Homebrew Cask Updater
-# =============================================================================
-# Usage: ./scripts/release/update-homebrew.sh <VERSION> <SHA256> <DMG_NAME>
-# =============================================================================
-
 set -euo pipefail
 
-VERSION=$1
-SHA256=$2
-DMG_NAME=$3
-VERSION_ONLY=0
-
-if [[ "${4:-}" == "--version-only" ]]; then
-    VERSION_ONLY=1
-fi
-
-if [[ -z "$VERSION" || -z "$SHA256" || -z "$DMG_NAME" ]]; then
-    echo "Usage: $0 <VERSION> <SHA256> <DMG_NAME> [--version-only]" >&2
+if (( $# < 5 || $# > 6 )); then
+    echo "Usage: $0 <tag> <DMG SHA256> <DMG> <Linux SHA256> <tar.gz> [--version-only|--print-versioned|--print-latest]" >&2
     exit 1
 fi
+VERSION_NUM="${1#v}"
+REPO="yukiyukiyukihiro/homebrew-katana"
+MODE="${6:-}"
+GENERATOR="${0:A:h}/homebrew_cask.py"
 
-VERSION_NUM="${VERSION#v}"
+render() {
+    python3 -B "$GENERATOR" "$@"
+}
 
-if ! python3 - "$SHA256" <<'PY'
-import re
-import sys
+case "$MODE" in
+    --print-versioned|--print-latest)
+        render "$1" "$2" "$3" "$4" "$5" "${MODE#--print-}"
+        exit 0 ;;
+    --version-only|"") ;;
+    *) echo "Unknown Cask option" >&2; exit 1 ;;
+esac
 
-digest = sys.argv[1]
-if re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None or int(digest, 16) == 0:
-    print("Error: A nonzero 64-character SHA256 is required.", file=sys.stderr)
-    raise SystemExit(1)
-PY
-then
-    exit 1
+# 書き込みを開始する前に、両方の配布物と必要な定義を検証する。
+VERSIONED=$(render "$1" "$2" "$3" "$4" "$5" versioned)
+if [[ "$MODE" != --version-only ]]; then
+    LATEST=$(render "$1" "$2" "$3" "$4" "$5" latest)
 fi
 
-# Token Selection
 TOKEN="${HOMEBREW_KATANA_GIT_TOKEN:-${HOMEBREW_TAP_TOKEN:-}}"
 if [[ -z "$TOKEN" ]]; then
     echo "Error: Homebrew update token is not set." >&2
     exit 1
 fi
 
-REPO="yukiyukiyukihiro/homebrew-katana"
-
 function upload_cask() {
-    local PATH_FI=$1
-    local CASK_TOKEN=$2
-    local IS_VERSIONED=$3
+    local PATH_FI=$1 CASK_TOKEN=$2 ENCODED
+    ENCODED=$(printf "%s\n" "$3" | base64 | tr -d '\n')
 
-    local CASK_CONTENT=""
-    CASK_CONTENT+="cask \"${CASK_TOKEN}\" do\n"
-    CASK_CONTENT+="  version \"${VERSION_NUM}\"\n"
-    CASK_CONTENT+="  sha256 \"${SHA256}\"\n\n"
-    CASK_CONTENT+="  url \"https://github.com/yukiyukiyukihiro/KatanA/releases/download/${VERSION}/${DMG_NAME}\"\n"
-    CASK_CONTENT+="  name \"KatanA Desktop\"\n"
-    CASK_CONTENT+="  desc \"Markdown viewer with live preview, Mermaid diagrams and syntax highlighting\"\n"
-    CASK_CONTENT+="  homepage \"https://github.com/yukiyukiyukihiro/KatanA\"\n\n"
-    
-    if [[ "$IS_VERSIONED" == "0" ]]; then
-        CASK_CONTENT+="  livecheck do\n"
-        CASK_CONTENT+="    url :url\n"
-        CASK_CONTENT+="    strategy :github_latest\n"
-        CASK_CONTENT+="  end\n\n"
-    fi
-
-    CASK_CONTENT+="  depends_on macos: :ventura\n\n"
-    CASK_CONTENT+="  app \"KatanA Desktop.app\"\n\n"
-    CASK_CONTENT+="  # Remove quarantine attribute (required for ad-hoc signed apps without Apple notarization)\n"
-    CASK_CONTENT+="  postflight_steps do\n"
-    CASK_CONTENT+="    run \"/usr/bin/xattr\", args: [\"-cr\", \"{{appdir}}/KatanA Desktop.app\"]\n"
-    CASK_CONTENT+="  end\n\n"
-    CASK_CONTENT+="  zap trash: [\n"
-    CASK_CONTENT+="    \"~/Library/Caches/com.katana.desktop\",\n"
-    CASK_CONTENT+="    \"~/Library/Preferences/com.katana.desktop.plist\",\n"
-    CASK_CONTENT+="  ]\n"
-    CASK_CONTENT+="end\n"
-
-    local ENCODED=$(printf "%b" "$CASK_CONTENT" | base64 | tr -d '\n')
-    
     echo "[INFO] Fetching current Cask at $PATH_FI from $REPO..."
     local CURRENT=$(curl -s -H "Authorization: token $TOKEN" "https://api.github.com/repos/$REPO/contents/$PATH_FI")
     
@@ -115,11 +73,7 @@ function upload_cask() {
     fi
 }
 
-# Always create the version-specific cask:
-upload_cask "Casks/katana-desktop@${VERSION_NUM}.rb" "katana-desktop@${VERSION_NUM}" "1"
-
-# If not --version-only, also update the main latest cask:
-if [[ "$VERSION_ONLY" == "0" ]]; then
-    upload_cask "Casks/katana-desktop.rb" "katana-desktop" "0"
+upload_cask "Casks/katana-desktop@$VERSION_NUM.rb" "katana-desktop@$VERSION_NUM" "$VERSIONED"
+if [[ "$MODE" != --version-only ]]; then
+    upload_cask "Casks/katana-desktop.rb" "katana-desktop" "$LATEST"
 fi
-
