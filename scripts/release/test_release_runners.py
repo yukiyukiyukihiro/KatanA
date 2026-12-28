@@ -41,7 +41,7 @@ class ReleaseRunners(unittest.TestCase):
         self.assertLess(mac.index("verify_build_dmg.py"), mac.index("Upload generated macOS"))
         publish = source.split("  publish:\n")[1].split("  cleanup_default:\n")[0]
         self.assertIn("runs-on: ubuntu-24.04", publish)
-        self.assertLess(publish.index("7zip-standalone libdigest-sha-perl"), publish.index("collect-artifacts.sh"))
+        self.assertLess(publish.index("7zip-standalone libdigest-sha-perl zsh"), publish.index("collect-artifacts.sh"))
         self.assertLess(publish.index("check-generated-artifact-identity.py"), publish.index("gh release create"))
 
     def test_linux_registry_tool(self):
