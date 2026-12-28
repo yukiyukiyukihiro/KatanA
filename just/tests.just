@@ -91,6 +91,10 @@ test-integration: check-native-office-worker-contract
 check-linux-office-worker-contract:
     {{RTK_CMD}}bash scripts/ci/check-linux-office-worker-contract.sh
 
+# Xvfb、GTK の設定ポータル、AT-SPI を備えた Linux で配色取得と操作通知を検査する。
+test-linux-desktop:
+    {{RTK_CMD}}python3 -B scripts/ci/with-scratch.py python3 -B scripts/ci/linux-desktop/run.py
+
 # WHY: Native test entrypoint は実 Office worker の絶対パスを明示する必要がある。
 check-native-office-worker-contract:
     {{RTK_CMD}}bash scripts/ci/check-native-office-worker-contract.sh

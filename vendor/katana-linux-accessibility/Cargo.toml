@@ -1,0 +1,16 @@
+[package]
+# accesskit_winit が要求するパッケージ名と互換版。実装の配布元は下記の nexaccess-unix。
+name = "accesskit_unix"
+version = "0.24.2"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "KatanA adapter for the independent nexaccess Unix backend"
+
+[features]
+default = ["async-io"]
+async-io = ["nexaccess-unix/async-io"]
+tokio = ["nexaccess-unix/tokio"]
+
+[dependencies]
+nexaccess-unix = { version = "0.3.11", default-features = false }

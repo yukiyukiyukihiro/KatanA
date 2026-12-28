@@ -162,6 +162,7 @@ select_maintenance_archive() {
     case "$TARGET_VERSION" in
         0.22.52) change=v0-22-52-release-backlog ;;
         0.22.53) change=v0-22-53-repair-fullscreen-sidebar-html-scroll ;;
+        0.22.54) change=v0-22-54-linux-desktop-integration ;;
         *) return 0 ;;
     esac
     if [[ ! -e "openspec/changes/$change" ]]; then

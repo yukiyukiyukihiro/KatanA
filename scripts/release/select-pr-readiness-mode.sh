@@ -32,11 +32,13 @@ elif [[ "$branch" == "release/v0.22.45-public-release-evidence" &&
       "$target_version" == "0.22.45" &&
       ( -z "$requested_mode" || "$requested_mode" == "pr-bootstrap" ) ]]; then
     printf '%s\n' 'post-release-evidence'
-elif [[ "$branch" == "release/v0.22.53-public-release-evidence" &&
-      "$target_version" == "0.22.53" &&
+elif [[ "$branch" == "release/v$target_version-public-release-evidence" &&
+      ( "$target_version" == "0.22.53" || "$target_version" == "0.22.54" ) &&
       ( -z "$requested_mode" || "$requested_mode" == "pr-bootstrap" || "$requested_mode" == "post-release-evidence" ) ]]; then
-    if [[ -e openspec/changes/v0-22-53-repair-fullscreen-sidebar-html-scroll ]]; then
-        echo "v0.22.53 evidence requires the completed archive" >&2
+    change=v0-22-53-repair-fullscreen-sidebar-html-scroll
+    if [[ "$target_version" == "0.22.54" ]]; then change=v0-22-54-linux-desktop-integration; fi
+    if [[ -e "openspec/changes/$change" || -L "openspec/changes/$change" ]]; then
+        echo "v$target_version evidence requires the completed archive" >&2
         exit 1
     fi
     printf '%s\n' 'post-release-evidence'

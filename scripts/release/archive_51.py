@@ -13,6 +13,13 @@ VERSION = "0.22.51"
 CHANGE = "v0-22-51-dependency-refresh"
 PREVIEW = "v0-22-53-repair-fullscreen-sidebar-html-scroll"
 PREVIEW_SPECS = ("workspace-shell", "html-file-preview")
+DESKTOP = "v0-22-54-linux-desktop-integration"
+DESKTOP_SPEC = Path("openspec/specs/linux-desktop-integration/spec.md")
+DESKTOP_HEADER = (
+    "# linux-desktop-integration Specification\n\n## Purpose\n\n"
+    "Linux のシステム配色の取得と支援技術からの操作を維持する。\n\n## Requirements\n\n"
+)
+PUBLICATION_TASK = {PREVIEW: "3.2", DESKTOP: "2.3"}
 BRANCH = f"release/v{VERSION}-public-release-evidence"
 CHANGES = Path("openspec/changes")
 SPEC = Path("openspec/specs/desktop-release-integrity/spec.md")
@@ -28,6 +35,8 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
         specs.add(Path("openspec/specs/release-verification/spec.md"))
     elif change == PREVIEW:
         specs = {Path("openspec/specs") / name / "spec.md" for name in PREVIEW_SPECS}
+    elif change == DESKTOP:
+        specs = {DESKTOP_SPEC}
     elif change != CHANGE:
         raise ValueError("unregistered release archive")
     active = CHANGES / change
@@ -56,25 +65,41 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
             raise ValueError(f"invalid record path: {path}")
         if git("show", f"HEAD:{path}") != path.read_bytes():
             raise ValueError(f"uncommitted record: {path}")
-        if change == PREVIEW and not git("ls-tree", "HEAD", "--", str(path)).startswith(b"100644 blob "):
+        if change in PUBLICATION_TASK and not git("ls-tree", "HEAD", "--", str(path)).startswith(b"100644 blob "):
             raise ValueError(f"invalid file mode: {path}")
     for path in originals - {Path("tasks.md")}:
         if git("show", f"{source}:{active / path}") != (archived / path).read_bytes():
             raise ValueError(f"archived source changed: {path}")
     tasks = archived / "tasks.md"
-    if change == PREVIEW:
+    if change in PUBLICATION_TASK:
         original = git("show", f"{source}:{active / 'tasks.md'}")
-        if original.replace(b"- [ ] 3.2 ", b"- [x] 3.2 ", 1) != tasks.read_bytes():
+        task = PUBLICATION_TASK[change]
+        pending = f"- [ ] {task} ".encode()
+        if original.count(pending) != 1 or original.replace(pending, f"- [x] {task} ".encode()) != tasks.read_bytes():
             raise ValueError("expected only a publication task completion mark")
+    if change == DESKTOP:
+        verify_desktop_spec(source, archived)
     return tasks
 
 
+def verify_desktop_spec(source, archived):
+    if git("ls-tree", source, "--", str(DESKTOP_SPEC)):
+        raise ValueError("desktop specification already existed at publication")
+    delta = (archived / DESKTOP_SPEC.relative_to("openspec")).read_bytes()
+    header = b"## ADDED Requirements\n\n"
+    if not delta.startswith(header + b"### Requirement: "):
+        raise ValueError("unexpected desktop specification")
+    expected = DESKTOP_HEADER.encode() + delta.removeprefix(header).strip() + b"\n"
+    if DESKTOP_SPEC.read_bytes() != expected:
+        raise ValueError("desktop requirements differ from the published source")
+
+
 def archived_maintenance(version: str) -> bool:
-    if (version not in {"0.22.52", "0.22.53"} or os.environ.get("KATANA_ARCHIVED_MAINTENANCE") != "true"
+    if (version not in {"0.22.52", "0.22.53", "0.22.54"} or os.environ.get("KATANA_ARCHIVED_MAINTENANCE") != "true"
             or os.environ.get("GITHUB_ACTIONS") != "true"
             or os.environ.get("GITHUB_EVENT_NAME") != "pull_request"):
         return False
-    if version == "0.22.53" and not os.environ.get("GITHUB_HEAD_REF", "").startswith("release/ci-maintenance-"):
+    if version != "0.22.52" and not os.environ.get("GITHUB_HEAD_REF", "").startswith("release/ci-maintenance-"):
         return False
     # 呼び出し元のモード指定だけで保管記録を採用せず、同じイベントと作業ツリーを照合する。
     scope = runpy.run_path(str(Path(__file__).with_name("check-maintenance-scope.py")))
@@ -102,7 +127,7 @@ def preview_records(source: str, revision: str) -> Path:
 def published_tasks(version=VERSION, change=CHANGE) -> Path:
     if (version, change) not in {
         (VERSION, CHANGE), ("0.22.52", "v0-22-52-release-backlog"),
-        ("0.22.53", PREVIEW),
+        ("0.22.53", PREVIEW), ("0.22.54", DESKTOP),
     }:
         raise ValueError("unexpected archive and version")
     branch = os.environ.get("GITHUB_HEAD_REF") or git("branch", "--show-current").decode().strip()
@@ -128,5 +153,7 @@ def published_tasks(version=VERSION, change=CHANGE) -> Path:
         base = os.environ["RELEASE_BASE_SHA"]
         if change == PREVIEW:
             return preview_records(source, archive_revision(source, base))
+        if change == DESKTOP:
+            return verify_scope(source, change, revision=archive_revision(source, base))
         return verify_records(source, archived_base=base)
     return verify_scope(source, change)

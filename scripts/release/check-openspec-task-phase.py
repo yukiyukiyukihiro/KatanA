@@ -13,7 +13,15 @@ from pathlib import Path
 V51 = ("0.22.51", "v0-22-51-dependency-refresh")
 V52 = ("0.22.52", "v0-22-52-release-backlog")
 V53 = ("0.22.53", "v0-22-53-repair-fullscreen-sidebar-html-scroll")
+V54 = ("0.22.54", "v0-22-54-linux-desktop-integration")
+ARCHIVABLE = dict((V51, V52, V53, V54))
 PHASE_ALLOWLISTS = {
+    V54: {
+        "strict": set(),
+        "pr-bootstrap": {"2.3"},
+        "release-artifact-pending": {"2.3"},
+        "post-release-evidence": set(),
+    },
     V53: {
         "strict": set(),
         # 公開元と実際の配布物の照合は、公開が完了するまで記録できない。
@@ -109,6 +117,8 @@ def validate_refresh(tasks: Path, parser: argparse.ArgumentParser, binding=V51) 
         required = {"1.1", "1.2", "3.1"} | {f"2.{i}" for i in range(1, 10)} | {f"4.{i}" for i in range(1, 5)}
     if binding == V53:
         required = {"1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "2.3", "3.1", "3.2"}
+    if binding == V54:
+        required = {"1.1", "1.2", "1.3", "2.1", "2.2", "2.3"}
     seen = set()
     for line in tasks.read_text(encoding="utf-8").splitlines():
         match = re.match(r"^\s*-\s*\[([^\]])\]\s+(?:(\d+\.\d+)\b)?", line)
@@ -126,6 +136,10 @@ def validate_refresh(tasks: Path, parser: argparse.ArgumentParser, binding=V51) 
 
 
 def main() -> int:
+    # 公開時に tasks.md 自体が抜けていても、必須の変更名を検査側から特定する。
+    if len(sys.argv) == 3 and sys.argv[1] == "--required-change":
+        print(ARCHIVABLE.get(sys.argv[2], ""))
+        return 0
     parser = argparse.ArgumentParser()
     parser.add_argument("version")
     parser.add_argument("change_name")
@@ -146,7 +160,7 @@ def main() -> int:
     if tasks_path.resolve() != expected_tasks.resolve():
         parser.error("phase exceptions are restricted to the canonical tasks.md path")
 
-    if binding in (V51, V52, V53):
+    if args.version in ARCHIVABLE:
         if args.mode == "post-release-evidence" and not expected_tasks.exists():
             from archive_51 import published_tasks
 
