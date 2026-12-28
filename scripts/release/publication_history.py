@@ -54,7 +54,12 @@ RECORDS = {
                          "release/v0.22.52", "3ee8c79cfd986a3d3c553e332999e07cf68c9908"),
     "v0.22.53": Record("0128e8cc8e6de8fdd8c5710e66459a3e32a516b0", 52055214641, 2,
                          "release/v0.22.53", "148c78d1d4b01ba3d5ebd0a90aaa919d2f782e2e"),
+    "v0.22.54": Record("c3c123d2c1191fafe93ff4248baeb6121c46cc89", 52185298316, 7,
+                         "release/v0.22.54", "b7aeba9a7777f5804a6a370ddd2098f8fe310680"),
 }
+
+# 版生成ジョブを含む期間は、マージ元の CI も公開の必須条件だった。
+MERGED_CI_RELEASES = frozenset({"v0.22.52", "v0.22.53", "v0.22.54"})
 
 
 def publication_steps(version, jobs):
@@ -66,7 +71,7 @@ def publication_steps(version, jobs):
     elif version not in {"v0.22.43", "v0.22.44"}:
         labels.insert(0, "Verify generated publication identities")
     generated = jobs.get("Generate reviewed version")
-    if version in {"v0.22.52", "v0.22.53"}:
+    if version in MERGED_CI_RELEASES:
         if (generated is None or generated.get("status") != "completed"
                 or generated.get("conclusion") != "skipped"):
             raise ValueError("unexpected version generation job")

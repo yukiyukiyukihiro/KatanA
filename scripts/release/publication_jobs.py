@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from postpublication_source_binding import REPOSITORY
 from postpublication_source_binding import WORKFLOW
-from publication_history import RECORDS, publication_steps
+from publication_history import MERGED_CI_RELEASES, RECORDS, publication_steps
 
 
 REQUIRED_JOBS = frozenset((
@@ -126,7 +126,7 @@ def verify_run(run: dict, pages: list, source: str, run_head_sha: str | None = N
     if record:
         record.verify(source, run)
         labels = publication_steps(version, by_name)
-        if version not in {"v0.22.52", "v0.22.53"}:
+        if version not in MERGED_CI_RELEASES:
             required = required - {"Confirm merged source CI"}
     else:
         if "Generate reviewed version" in by_name:
