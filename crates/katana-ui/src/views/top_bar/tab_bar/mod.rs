@@ -14,13 +14,11 @@ pub mod tab_item;
 mod tab_item_tests;
 
 use crate::app_state::AppAction;
-use crate::shell::{TAB_NAV_BUTTONS_AREA_WIDTH, TAB_TOOLTIP_SHOW_DELAY_SECS};
+use crate::shell::TAB_TOOLTIP_SHOW_DELAY_SECS;
 use crate::shell_ui::LIGHT_MODE_ICON_BG;
 use crate::views::top_bar::tab_drop_indicator::TabDropIndicator;
 use eframe::egui;
 
-const GROUP_HEADER_SCROLL_WIDTH: f32 = 96.0;
-const TAB_SCROLL_ESTIMATED_TAB_WIDTH: f32 = 200.0;
 const TAB_BAR_ITEM_SPACING: f32 = 8.0;
 
 pub(crate) struct TabBar<'a> {
@@ -47,15 +45,7 @@ impl<'a> TabBar<'a> {
         ui.style_mut().interaction.tooltip_delay = TAB_TOOLTIP_SHOW_DELAY_SECS;
         let icon_bg = self.resolve_icon_bg(ui);
 
-        let available_panel_width = ui.available_width();
-
-        crate::widgets::AlignCenter::new()
-            .width(available_panel_width)
-            .content(|ui| {
-                self.strip_content(ui, available_panel_width, icon_bg, &mut state);
-            })
-            .show(ui);
-
+        self.strip_content(ui, icon_bg, &mut state);
         self.resolve_action(state)
     }
     fn resolve_action(&self, state: StripState) -> Option<AppAction> {
@@ -83,43 +73,38 @@ impl<'a> TabBar<'a> {
         tab_action
     }
 
-    fn strip_content(
-        &mut self,
-        ui: &mut egui::Ui,
-        available_panel_width: f32,
-        icon_bg: egui::Color32,
-        state: &mut StripState,
-    ) {
-        ui.spacing_mut().item_spacing.x = TAB_BAR_ITEM_SPACING;
-        let should_scroll = self.check_scroll_request(ui);
-        let scroll_width = available_panel_width - TAB_NAV_BUTTONS_AREA_WIDTH;
-        if self.tab_strip_may_overflow(scroll_width) {
-            egui::ScrollArea::horizontal()
-                .max_width(scroll_width)
-                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                .id_salt("tab_scroll")
-                .show(ui, |ui| {
-                    self.render_tab_strip(ui, should_scroll, state);
-                });
-        } else {
-            self.render_tab_strip(ui, should_scroll, state);
+    fn strip_content(&mut self, ui: &mut egui::Ui, icon_bg: egui::Color32, state: &mut StripState) {
+        let should_scroll = self.take_scroll_request(ui);
+        let mut navigation = None;
+        /* WHY: 矢印と区切りを先に配置し、文書タブの横幅が後続のプレビュー領域を広げないようにする。 */
+        egui::containers::Sides::new()
+            .shrink_left()
+            .spacing(TAB_BAR_ITEM_SPACING)
+            .show(
+                ui,
+                |strip| {
+                    egui::ScrollArea::horizontal()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                        .id_salt("tab_scroll")
+                        .show(strip, |ui| self.render_tab_strip(ui, should_scroll, state));
+                },
+                |controls| {
+                    controls.spacing_mut().item_spacing.x = TAB_BAR_ITEM_SPACING;
+                    nav::TabNavButtons {
+                        icon_bg,
+                        doc_count: self.open_documents.len(),
+                        active_doc_idx: self.active_doc_idx,
+                        open_documents: self.open_documents,
+                    }
+                    .show(controls, &mut navigation);
+                    controls.separator();
+                },
+            );
+        if navigation.is_some() {
+            state.tab_action = navigation;
         }
-        if should_scroll {
-            ui.memory_mut(|mem| {
-                mem.data
-                    .remove_temp::<bool>(egui::Id::new("scroll_tab_req"));
-            });
-            *self.scroll_to_active_tab = false;
-        }
-        ui.separator();
-        nav::TabNavButtons {
-            icon_bg,
-            doc_count: self.open_documents.len(),
-            active_doc_idx: self.active_doc_idx,
-            open_documents: self.open_documents,
-        }
-        .show(ui, &mut state.tab_action);
     }
+
     fn resolve_icon_bg(&self, ui: &egui::Ui) -> egui::Color32 {
         if ui.visuals().dark_mode {
             crate::theme_bridge::TRANSPARENT
@@ -128,13 +113,13 @@ impl<'a> TabBar<'a> {
         }
     }
 
-    fn check_scroll_request(&self, ui: &mut egui::Ui) -> bool {
-        *self.scroll_to_active_tab
-            || ui.memory_mut(|mem| {
-                mem.data
-                    .get_temp::<bool>(egui::Id::new("scroll_tab_req"))
-                    .unwrap_or(false)
-            })
+    fn take_scroll_request(&mut self, ui: &mut egui::Ui) -> bool {
+        /* WHY: このフレームで押した送りボタンの要求は、次のフレームまで保持する。 */
+        let requested = ui.memory_mut(|mem| {
+            mem.data
+                .remove_temp::<bool>(egui::Id::new("scroll_tab_req"))
+        });
+        std::mem::take(self.scroll_to_active_tab) || requested.unwrap_or(false)
     }
 
     fn renderer(&self) -> strip_renderer::DrawItemRenderer<'_> {
@@ -183,11 +168,5 @@ impl<'a> TabBar<'a> {
             id_salt: "tab_drop_indicator",
         }
         .render(ui);
-    }
-
-    fn tab_strip_may_overflow(&self, scroll_width: f32) -> bool {
-        let tab_width = self.open_documents.len() as f32 * TAB_SCROLL_ESTIMATED_TAB_WIDTH;
-        let group_width = self.tab_groups.len() as f32 * GROUP_HEADER_SCROLL_WIDTH;
-        tab_width + group_width > scroll_width
     }
 }

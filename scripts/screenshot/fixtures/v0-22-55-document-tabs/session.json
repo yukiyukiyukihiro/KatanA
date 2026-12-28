@@ -1,0 +1,22 @@
+{
+  "workspaces": [
+    "workspace-demo-main",
+    "workspace-layout-demo",
+    "検証ワークスペース枠"
+  ],
+  "documents": [
+    "image-001.png",
+    "image-002.png",
+    "image-003.png",
+    "image-004.png",
+    "image.png",
+    "slides-layout-demo.pptx",
+    "customer-flow-diagram-002345.pptx",
+    "workbook-formula-001.xlsx",
+    "検証資料_発注書_sheet123456789012345678901234567890123456.xlsx",
+    "デモ資料_説明用_audio123456789012345678901234567890123456.pptx",
+    "検証用ページ_1.0.html",
+    "スプレッドシート_データ_検証用サンプル_0000001.xlsx",
+    "image-006.png"
+  ]
+}

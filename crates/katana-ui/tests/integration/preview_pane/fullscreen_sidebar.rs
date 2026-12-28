@@ -6,6 +6,7 @@ use katana_ui::app_state::AppAction;
 use katana_ui::i18n::I18nOps;
 use katana_ui::shell::KatanaApp;
 use std::path::Path;
+mod overflowing_tabs;
 
 type Window = Harness<'static, KatanaApp>;
 const SIDEBAR_WIDTH: f32 = 32.0;
