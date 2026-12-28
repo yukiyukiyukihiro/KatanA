@@ -10,6 +10,12 @@ pre-commit:
       run: scripts/release/assert-release-work-branch.sh
     implementation-lines:
       run: python3 -B scripts/check_file_length.py --staged
+    mac-evidence-contract:
+      glob:
+        - ".github/workflows/{test-and-build,html-failure-diagnostics}.yml"
+        - "scripts/ci/mac_evidence/*.py"
+        - "just/tests.just"
+      run: just mac-evidence-contract
     formatting:
       run: just fmt
     biome-js-lint:
