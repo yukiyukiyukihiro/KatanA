@@ -28,11 +28,13 @@ class RegistrySyncFixture(unittest.TestCase):
         self.script.write_bytes(SCRIPT.read_bytes())
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        for filename in ("sync-brew.sh", "winget_submission.py", "sync-winget.sh", "winget_manifest_urls.py"):
+        for filename in ("sync-brew.sh", "winget_submission.py", "winget_fork.py",
+                         "sync-winget.sh", "winget_manifest_urls.py"):
             self.script.with_name(filename).write_bytes(SCRIPT.with_name(filename).read_bytes())
         self._write_command("gh", "#!/usr/bin/env python3\n" + SCRIPT.with_name("winget_read_fixture.py").read_text())
         self.summary = self.root / "step-summary.md"
         self.command_log = self.root / "komac-calls.jsonl"
+        self.fork_log = self.root / "fork-update.json"
         self._write_command("komac", "#!/usr/bin/env python3\n" + SCRIPT.with_name("komac_fixture.py").read_text())
         self._write_command(
             "update-homebrew.sh",
@@ -72,6 +74,7 @@ class RegistrySyncFixture(unittest.TestCase):
                 "PATH": str(self.bin) + os.pathsep + environment.get("PATH", ""),
                 "GITHUB_STEP_SUMMARY": str(self.summary),
                 "KOMAC_LOG": str(self.command_log),
+                "FORK_LOG": str(self.fork_log),
                 "KOMAC_MODE": komac_mode,
                 "KATANA_SCRATCH_DIR": str(self.root),
                 "HOMEBREW_HELPER_STATUS": homebrew_status,
@@ -101,3 +104,14 @@ class RegistrySyncFixture(unittest.TestCase):
     @staticmethod
     def _targets(result: dict[str, object]) -> dict[str, dict[str, str]]:
         return {target["name"]: target for target in result["targets"]}
+
+    def _assert_secret_not_logged(self, output: bytes) -> None:
+        result_json = (self.artifacts / "external-registry-sync.json").read_bytes()
+        summary = self.summary.read_bytes()
+        calls = self.command_log.read_bytes()
+        self.assertNotIn(SECRET.encode(), output)
+        self.assertNotIn(SECRET.encode(), result_json)
+        self.assertNotIn(SECRET.encode(), summary)
+        self.assertNotIn(SECRET.encode(), calls)
+        if self.fork_log.exists():
+            self.assertNotIn(SECRET.encode(), self.fork_log.read_bytes())
