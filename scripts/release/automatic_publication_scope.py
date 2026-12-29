@@ -39,7 +39,9 @@ def preserved_archive(git, before, after):
     if not names:
         return True
     if names != SPEC.encode() + b"\0":
-        return False
+        # 保管後にマージされた計画だけを、当時の基準版で再照合する。
+        from openspec_plan_scope import plans_only
+        return plans_only(git, before, after)
     # PR の全コミットは別途検証する。ここでも仕様の変更とワークフローの組を再照合する。
     changes = git("diff", "--raw", "--no-abbrev", "--no-renames", before, after, "--", *TRANSITION)
     rows = changes.decode().splitlines()
