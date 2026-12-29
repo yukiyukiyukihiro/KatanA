@@ -1,4 +1,4 @@
-"""WinGet の重複検査と、提出に使うアカウントの fork の観測。"""
+"""WinGet の重複検査と、検証済みマニフェストの申請前処理。"""
 
 import json
 import os
@@ -7,17 +7,22 @@ import subprocess
 import sys
 from urllib.parse import urlencode
 
-UPSTREAM = "microsoft/winget-pkgs"
+from winget_fork import FAILED_READ, UPSTREAM, synchronize
+
 PACKAGE = "HiroyukiFuruno.katana-desktop"
 MANIFEST = "manifests/h/HiroyukiFuruno/katana-desktop"
-FAILED_READ = (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError)
 
 
-def github(path):
+def github(path, *, fast_forward_to=None):
     # 送信先は固定し、gh の失敗出力やユーザー名は結果に含めない。
     env = {**os.environ, "GH_TOKEN": os.environ["WINGET_GH_TOKEN"]}
+    args = ["gh", "api", "--hostname", "github.com"]
+    body = None
+    if fast_forward_to is not None:
+        args.extend(["--method", "PATCH", "--input", "-"])
+        body = json.dumps({"sha": fast_forward_to, "force": False}).encode()
     raw = subprocess.run(
-        ["gh", "api", "--hostname", "github.com", path], env=env, check=True,
+        [*args, path], input=body, env=env, check=True,
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30,
     )
     return json.loads(raw.stdout)
@@ -55,43 +60,36 @@ def pending(version, get):
     return False
 
 
-def fork_status(get):
-    try:
-        login = get("user")["login"]
-        if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", login):
-            return "unknown"
-        fork = get(f"repos/{login}/winget-pkgs")
-        if (fork["fork"] is not True or fork["parent"]["full_name"].lower() != UPSTREAM
-                or fork["owner"]["login"].casefold() != login.casefold()):
-            return "unknown"
-        branch = fork["default_branch"]
-        base = fork["parent"]["default_branch"]
-        if not all(re.fullmatch(r"[\w.-]+", value) for value in (branch, base)):
-            return "unknown"
-        result = get(f"repos/{UPSTREAM}/compare/{base}...{login}:{branch}?per_page=1")
-        ahead, behind = result["ahead_by"], result["behind_by"]
-        if any(type(n) is not int or n < 0 for n in (ahead, behind)):
-            return "unknown"
-        if behind:
-            return "diverged" if ahead else "behind"
-        return "ahead" if ahead else "synchronized"
-    except FAILED_READ + (AttributeError,):
-        return "unknown"
-
-
-def classify(version, get=github):
+def submission_state(version, get=github):
     try:
         if not re.fullmatch(r"\d+\.\d+\.\d+", version):
             raise ValueError("version")
         versions = directory_versions(get(f"repos/{UPSTREAM}/contents/{MANIFEST}"))
         if version in versions:
-            return "already_published", "not_checked"
+            return "already_published"
         if pending(version, get):
-            return "submission_pending", "not_checked"
+            return "submission_pending"
     except FAILED_READ:
-        return "submission_state_unknown", "not_checked"
-    return "submit", fork_status(get)
+        return "submission_state_unknown"
+    return "submit"
+
+
+def prepare(version, api=github):
+    state = submission_state(version, api)
+    if state != "submit":
+        return state, "not_checked", "not_checked"
+    before, sync = synchronize(api)
+    if sync in {"verified", "not_needed"}:
+        # 調査や同期中に登録された同じ版や新しい申請も送信前に除外する。
+        state = submission_state(version, api)
+    else:
+        state = {"blocked": "fork_not_safe", "failed": "fork_sync_failed",
+                 "unverified": "fork_sync_unverified"}[sync]
+    return state, before, sync
 
 
 if __name__ == "__main__":
-    print(*classify(sys.argv[1]))
+    if sys.argv[2:] == ["--sync"]:
+        print(*prepare(sys.argv[1]))
+    else:
+        print(submission_state(sys.argv[1]))
