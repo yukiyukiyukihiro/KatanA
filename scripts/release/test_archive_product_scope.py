@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from archive_product_scope import CHANGE, SPEC, NEW_SPEC, git, verified_specs, verify_records
+from openspec_plan_cases import PlanScopeTests
 
 
 class ArchiveProductScope(unittest.TestCase):

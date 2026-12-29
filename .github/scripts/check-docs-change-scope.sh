@@ -32,6 +32,10 @@ if [[ -n "$(git diff --no-renames --name-only "$BASE_SHA" HEAD -- "${documents[@
    git diff --no-renames --quiet "$BASE_SHA" HEAD -- . "${excluded[@]}"; then
   echo 'docs_only=true' >> "$GITHUB_OUTPUT"
   echo 'Documentation change scope verified.'
+elif ! git diff --quiet "$BASE_SHA" HEAD -- openspec &&
+     python3 -B "$(dirname "$0")/../../scripts/release/openspec_plan_scope.py" "$BASE_SHA"; then
+  echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+  echo 'OpenSpec planning documents verified.'
 fi
 
 # WHY: 一時領域の管理だけを変える場合は、関連する検査を公開準備検査の代わりに実行する。
