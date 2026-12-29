@@ -19,7 +19,9 @@ DESKTOP_HEADER = (
     "# linux-desktop-integration Specification\n\n## Purpose\n\n"
     "Linux のシステム配色の取得と支援技術からの操作を維持する。\n\n## Requirements\n\n"
 )
-PUBLICATION_TASK = {PREVIEW: "3.2", DESKTOP: "2.3"}
+TABS = "v0-22-55-bound-document-tabs"
+SHELL_SPEC = Path("openspec/specs/workspace-shell/spec.md")
+PUBLICATION_TASK = {PREVIEW: "3.2", DESKTOP: "2.3", TABS: "2.2"}
 BRANCH = f"release/v{VERSION}-public-release-evidence"
 CHANGES = Path("openspec/changes")
 SPEC = Path("openspec/specs/desktop-release-integrity/spec.md")
@@ -37,6 +39,8 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
         specs = {Path("openspec/specs") / name / "spec.md" for name in PREVIEW_SPECS}
     elif change == DESKTOP:
         specs = {DESKTOP_SPEC}
+    elif change == TABS:
+        specs = {SHELL_SPEC}
     elif change != CHANGE:
         raise ValueError("unregistered release archive")
     active = CHANGES / change
@@ -79,7 +83,23 @@ def verify_scope(source: str, change=CHANGE, *, revision="HEAD") -> Path:
             raise ValueError("expected only a publication task completion mark")
     if change == DESKTOP:
         verify_desktop_spec(source, archived)
+    if change == TABS:
+        verify_rail_spec(source, archived)
     return tasks
+
+
+def verify_rail_spec(source, archived):
+    original = git("show", f"{source}:{SHELL_SPEC}")
+    delta = (archived / SHELL_SPEC.relative_to("openspec")).read_bytes()
+    header = b"## MODIFIED Requirements\n\n"
+    title = b"### Requirement: Right preview rail geometry\n"
+    if original.count(title) != 1 or not delta.startswith(header + title) or delta.count(b"### Requirement: ") != 1:
+        raise ValueError("expected only the preview rail requirement")
+    before, _, following = original.partition(title)
+    _, boundary, rest = following.partition(b"\n### Requirement: ")
+    suffix = b"\n" + boundary + rest if boundary else b"\n"
+    if SHELL_SPEC.read_bytes() != before + delta.removeprefix(header).rstrip() + suffix:
+        raise ValueError("workspace requirements differ from the published source")
 
 
 def verify_desktop_spec(source, archived):
@@ -95,7 +115,7 @@ def verify_desktop_spec(source, archived):
 
 
 def archived_maintenance(version: str) -> bool:
-    if (version not in {"0.22.52", "0.22.53", "0.22.54"} or os.environ.get("KATANA_ARCHIVED_MAINTENANCE") != "true"
+    if (version not in {"0.22.52", "0.22.53", "0.22.54", "0.22.55"} or os.environ.get("KATANA_ARCHIVED_MAINTENANCE") != "true"
             or os.environ.get("GITHUB_ACTIONS") != "true"
             or os.environ.get("GITHUB_EVENT_NAME") != "pull_request"):
         return False
@@ -127,7 +147,7 @@ def preview_records(source: str, revision: str) -> Path:
 def published_tasks(version=VERSION, change=CHANGE) -> Path:
     if (version, change) not in {
         (VERSION, CHANGE), ("0.22.52", "v0-22-52-release-backlog"),
-        ("0.22.53", PREVIEW), ("0.22.54", DESKTOP),
+        ("0.22.53", PREVIEW), ("0.22.54", DESKTOP), ("0.22.55", TABS),
     }:
         raise ValueError("unexpected archive and version")
     branch = os.environ.get("GITHUB_HEAD_REF") or git("branch", "--show-current").decode().strip()
@@ -153,7 +173,7 @@ def published_tasks(version=VERSION, change=CHANGE) -> Path:
         base = os.environ["RELEASE_BASE_SHA"]
         if change == PREVIEW:
             return preview_records(source, archive_revision(source, base))
-        if change == DESKTOP:
+        if change in (DESKTOP, TABS):
             return verify_scope(source, change, revision=archive_revision(source, base))
         return verify_records(source, archived_base=base)
     return verify_scope(source, change)

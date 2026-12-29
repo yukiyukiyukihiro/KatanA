@@ -14,8 +14,15 @@ V51 = ("0.22.51", "v0-22-51-dependency-refresh")
 V52 = ("0.22.52", "v0-22-52-release-backlog")
 V53 = ("0.22.53", "v0-22-53-repair-fullscreen-sidebar-html-scroll")
 V54 = ("0.22.54", "v0-22-54-linux-desktop-integration")
-ARCHIVABLE = dict((V51, V52, V53, V54))
+V55 = ("0.22.55", "v0-22-55-bound-document-tabs")
+ARCHIVABLE = dict((V51, V52, V53, V54, V55))
 PHASE_ALLOWLISTS = {
+    V55: {
+        "strict": set(),
+        "pr-bootstrap": {"2.2"},
+        "release-artifact-pending": {"2.2"},
+        "post-release-evidence": set(),
+    },
     V54: {
         "strict": set(),
         "pr-bootstrap": {"2.3"},
@@ -119,6 +126,8 @@ def validate_refresh(tasks: Path, parser: argparse.ArgumentParser, binding=V51) 
         required = {"1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "2.3", "3.1", "3.2"}
     if binding == V54:
         required = {"1.1", "1.2", "1.3", "2.1", "2.2", "2.3"}
+    if binding == V55:
+        required = {"1.1", "1.2", "1.3", "1.4", "2.1", "2.2"}
     seen = set()
     for line in tasks.read_text(encoding="utf-8").splitlines():
         match = re.match(r"^\s*-\s*\[([^\]])\]\s+(?:(\d+\.\d+)\b)?", line)
@@ -169,6 +178,9 @@ def main() -> int:
         elif tasks_path.is_symlink() or expected_tasks.resolve() != expected_tasks:
             parser.error("canonical task location must not use symlinks")
         validate_refresh(tasks_path, parser, binding)
+        if binding == V55 and args.mode in {"pr-bootstrap", "release-artifact-pending"}:
+            if tasks_path.read_text(encoding="utf-8").count("- [ ] 2.2 ") != 1:
+                parser.error("the release artifact must still await verification")
     if binding == ("0.22.47", "v0-22-47-katana-contained-fixes"):
         for line in tasks_path.read_text(encoding="utf-8").splitlines():
             if (re.match(r"^\s*-\s*\[([^xX/])\]\s+", line)

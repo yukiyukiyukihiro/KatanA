@@ -10,23 +10,30 @@ pub(crate) struct TabNavButtons<'a> {
 
 impl<'a> TabNavButtons<'a> {
     pub fn show(self, ui: &mut egui::Ui, tab_action: &mut Option<AppAction>) {
-        let nav_enabled = self.doc_count > 1;
-        self.render_button(
-            ui,
-            nav_enabled,
-            tab_action,
-            crate::Icon::ArrowLeft,
-            crate::i18n::I18nOps::get().tab.nav_prev.clone(),
-            crate::shell_logic::utils::ShellUtils::prev_tab_index,
-        );
-        self.render_button(
-            ui,
-            nav_enabled,
-            tab_action,
-            crate::Icon::ArrowRight,
-            crate::i18n::I18nOps::get().tab.nav_next.clone(),
-            crate::shell_logic::utils::ShellUtils::next_tab_index,
-        );
+        use crate::shell_logic::utils::ShellUtils;
+        let labels = &crate::i18n::I18nOps::get().tab;
+        let previous = ShellUtils::prev_tab_index as fn(usize, usize) -> usize;
+        let mut buttons = [
+            (crate::Icon::ArrowLeft, &labels.nav_prev, previous),
+            (
+                crate::Icon::ArrowRight,
+                &labels.nav_next,
+                ShellUtils::next_tab_index,
+            ),
+        ];
+        if ui.layout().prefer_right_to_left() {
+            buttons.reverse();
+        }
+        for (icon, label, index_for) in buttons {
+            self.render_button(
+                ui,
+                self.doc_count > 1,
+                tab_action,
+                icon,
+                label.clone(),
+                index_for,
+            );
+        }
     }
 
     fn render_button(

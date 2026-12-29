@@ -6,7 +6,7 @@ import re
 import runpy
 import subprocess
 
-from archive_51 import git, verify_scope, SPEC
+from archive_51 import git, verify_scope, SPEC, TABS
 from automatic_publication_scope import preserved_archive
 from ci_run_admission import job_history_command
 from ci_run_receipt import make_receipt
@@ -21,6 +21,13 @@ TAG = "v0.22.52"
 CHANGE = "v0-22-52-release-backlog"
 NEW_SPEC = Path("openspec/specs/release-verification/spec.md")
 TITLE = "# release-verification Specification\n\n## Purpose\n\n公開元と配布物の対応、任意の配布先への登録を検証する。\n\n## Requirements\n\n"
+
+
+def archive_binding(branch):
+    for tag, change in ((TAG, CHANGE), ("v0.22.55", TABS)):
+        if branch == f"release/{tag}-public-release-evidence":
+            return tag, change
+    raise ValueError("archive branch does not identify a supported release")
 
 
 def verified_specs(original, modified, added):
@@ -107,9 +114,9 @@ def source_ci(source):
     return make_receipt(before, jobs, api(url), source, run_id, REPOSITORY, tree)
 
 
-def validate_assets(receipt, release):
-    require(receipt["version"] == TAG and receipt["release_id"] == release["id"], "release mismatch")
-    assets = selected_assets(release, TAG)
+def validate_assets(receipt, release, tag):
+    require(receipt["version"] == tag and receipt["release_id"] == release["id"], "release mismatch")
+    assets = selected_assets(release, tag)
     require(assets.keys() == receipt["assets"].keys(), "published asset set differs")
     for name, item in assets.items():
         record = receipt["assets"][name]
@@ -117,32 +124,36 @@ def validate_assets(receipt, release):
                 and item["digest"] == "sha256:" + record["sha256"], "published asset changed")
 
 
-def published_source(source, directory):
+def published_source(source, directory, tag):
     root = Path.cwd()
     receipt = canonical_identity(root, source, directory)
     require(receipt["controller_commit"] == source, "different publication controller")
     verify_git_provenance(root, receipt["provenance"], source)
-    validate_assets(receipt, api(f"repos/{REPOSITORY}/releases/tags/{TAG}"))
+    validate_assets(receipt, api(f"repos/{REPOSITORY}/releases/tags/{tag}"), tag)
     for platform in ("windows", "macos", "linux"):
         path = directory / f"manifests/artifacts-identity-{platform}/identity.json"
         require(file_digest(path) == receipt["build_manifests"][platform]["sha256"], "manifest changed")
         manifest = decode(read(path))
-        manifest_metadata(platform, manifest, TAG)
+        manifest_metadata(platform, manifest, tag)
         require(manifest["provenance"] == receipt["provenance"]
                 and manifest["github_run_id"] == receipt["github_run_id"], "different build")
     return receipt["provenance"]["source_tree_sha256"]
 
 
 def main():
-    source = api(f"repos/{REPOSITORY}/commits/{TAG}")["sha"]
-    require(source == os.environ["BASE_SHA"] == git("rev-parse", f"refs/tags/{TAG}^{{commit}}").decode().strip(),
+    tag, change = archive_binding(os.environ["GITHUB_HEAD_REF"])
+    source = api(f"repos/{REPOSITORY}/commits/{tag}")["sha"]
+    require(source == os.environ["BASE_SHA"] == git("rev-parse", f"refs/tags/{tag}^{{commit}}").decode().strip(),
             "archive is not based on the current release tag")
     require(not git("status", "--porcelain", "--untracked-files=all"), "dirty archive checkout")
-    verify_records(source)
+    if change == CHANGE:
+        verify_records(source)
+    else:
+        verify_scope(source, change)
     with TemporaryDirectory() as directory:
-        digest = published_source(source, Path(directory))
+        digest = published_source(source, Path(directory), tag)
     ci = source_ci(source)
-    require(api(f"repos/{REPOSITORY}/commits/{TAG}")["sha"] == source, "tag moved")
+    require(api(f"repos/{REPOSITORY}/commits/{tag}")["sha"] == source, "tag moved")
     print(f"OpenSpec archive only. Source {source} digest {digest} CI {ci['run_id']}/{ci['run_attempt']}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print("verified=true", file=output)

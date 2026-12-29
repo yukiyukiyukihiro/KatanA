@@ -34,7 +34,7 @@ test-wgpu-native-surface-size:
     {{RTK_CMD}}python3 -B scripts/ci/cargo_target_init.py tmp/contract-test-cache --run bash -euc '{{RTK_CMD}}rustc --edition 2024 -D warnings --test vendor/egui-wgpu/src/native_surface_size.rs -o tmp/contract-test-cache/wgpu-native-surface-size.exe && {{RTK_CMD}}tmp/contract-test-cache/wgpu-native-surface-size.exe'
 
 # デバッグ情報の容量対策で全test・coverage・受入を削減していないことを確認する。
-test-ci-resource-contract:
+test-ci-resource-contract: mac-evidence-contract
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci -p test_isolated_test_config.py -v
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci -p test_with_scratch.py -v
     {{RTK_CMD}}python3 -B -X warn_default_encoding -W error::EncodingWarning -m unittest discover -s scripts/ci -p test_ci_resource_contract.py -v
@@ -156,15 +156,19 @@ check-light: sweep fmt-check biome-js-lint lint-impacted
 check: sweep fmt-check biome-js-lint lint-impacted test check-platforms
 
 # WHY: push 前はホスト上の検査を実行し、他OSはCIで検証する。
-check-push: check-stable-rust sweep fmt-check biome-js-lint lint-impacted test test-screenshot-impacted
+check-push: check-stable-rust mac-evidence-contract sweep fmt-check biome-js-lint lint-impacted test test-screenshot-impacted
 
 # ローカルのコンパイラと公開済みの安定版の差を、重いビルドの前に検出する。
 check-stable-rust:
     {{RTK_CMD}}python3 -B scripts/ci/platform_rust.py
     @echo "✅ All checks passed"
 
+# CI 側が採用できない証跡を作る前に、同じ検査計画を照合する。
+mac-evidence-contract:
+    {{RTK_CMD}}python3 -B -m unittest discover -s scripts/ci/mac_evidence -v
+
 # Apple Silicon で Draft の対象を検査し、要約を PR に提出する
-mac-evidence pr:
+mac-evidence pr: mac-evidence-contract
     {{RTK_CMD}}python3 -B scripts/ci/mac_evidence/collect.py "{{pr}}" --publish
 
 # Full local verification incl. cross-platform checks

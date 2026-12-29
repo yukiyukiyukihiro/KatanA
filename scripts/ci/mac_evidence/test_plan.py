@@ -82,16 +82,29 @@ class MacPlanContractTest(unittest.TestCase):
             self.assertIn(command, planned, command)
 
     def test_macos_commands_match_the_reviewed_plan(self) -> None:
-        # WHY: 複数行の run や新しい action を含め、対象コマンドの変更時に対応関係を再点検する。
-        jobs = self.workflow.split("  test:\n", 1)[1].split("  verified-mac:\n", 1)[0]
-        diag = (WORKFLOW.parent / "html-failure-diagnostics.yml").read_text(encoding="utf-8")
-        native = diag[diag.index("  native-sample:\n"):].split("\n  windows-", 1)[0]
-        self.assertEqual(digest(("  test:\n" + jobs).encode()),
-                         "4d766afdaa4fa561b5d602a5806fff4ebe99ba8d9ad466c42b13b449f5c4ecc6")
-        self.assertEqual(digest(native.encode()),
-                         "239cd75af782c36366c7086a1bb2c1713874aaee8e7f5144192f04fe1d7d3eb1")
+        # 入力名にも test があるため、部分文字列で切り出さず、診断も含めてファイル単位で照合する。
+        expected = {
+            WORKFLOW: "75108b39fd62aa063d511225bb91ec555d3152b2e5def88e64a9104877ae2ab4",
+            WORKFLOW.parent / "html-failure-diagnostics.yml":
+                "f6c9a44903b98e115ff7f9d6ea0d7673eb737611ea4ef784de0314f3dfb40b71",
+        }
+        for path, reviewed in expected.items():
+            with self.subTest(workflow=path.name):
+                self.assertEqual(digest(path.read_text(encoding="utf-8").encode()), reviewed,
+                                 f"Review {path.name} against the local Mac checks before updating its digest")
         self.assertEqual(digest(canonical([steps(), SETTINGS]).encode()),
                          "7ed2e5b5f7e510cfd9c87b1772cf5635b1f9d32d65e62506b21f67ad7e50ac60")
+
+    def test_local_entry_points_verify_the_same_plan_before_building(self) -> None:
+        recipes = (ROOT / "just/tests.just").read_text(encoding="utf-8")
+        command = "python3 -B -m unittest discover -s scripts/ci/mac_evidence -v"
+        self.assertIn("run: " + command, self.workflow)
+        self.assertIn("mac-evidence-contract:\n    {{RTK_CMD}}" + command, recipes)
+        self.assertIn("mac-evidence pr: mac-evidence-contract\n", recipes)
+        self.assertIn("check-push: check-stable-rust mac-evidence-contract ", recipes)
+        self.assertIn("test-ci-resource-contract: mac-evidence-contract\n", recipes)
+        hook = (ROOT / "lefthook.yml").read_text(encoding="utf-8").split("commit-msg:")[0]
+        self.assertIn("run: just mac-evidence-contract", hook)
 
     def test_only_mac_jobs_can_be_replaced_before_runner_allocation(self):
         matrix = "os: [macos-latest, windows-latest, ubuntu-latest]"

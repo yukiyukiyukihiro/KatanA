@@ -2,7 +2,6 @@ pub(crate) const SIDEBAR_COLLAPSED_TOGGLE_WIDTH: f32 = 24.0;
 pub(crate) const FILE_TREE_PANEL_MIN_WIDTH: f32 = 120.0;
 pub(crate) const FILE_TREE_PANEL_DEFAULT_WIDTH: f32 = 220.0;
 pub(crate) const SPLIT_PREVIEW_PANEL_MIN_WIDTH: f32 = 200.0;
-pub(crate) const TAB_NAV_BUTTONS_AREA_WIDTH: f32 = 80.0;
 pub(crate) const TAB_DROP_ANIMATION_TIME: f32 = 0.1;
 pub(crate) const TAB_DROP_INDICATOR_WIDTH: f32 = 2.5;
 pub(crate) const EDITOR_INITIAL_VISIBLE_ROWS: usize = 40;
