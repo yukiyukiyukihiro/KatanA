@@ -5,7 +5,7 @@
 ### Definition of Ready
 
 - [x] P0 `katana-ast-lint`、P1 `katana-markdown-model`、P2 `katana-ui-widget`、P3 downstream統合の順序が合意済みである
-- [x] Floemをviewer / editor / widgetの前提にする方針が合意済みである
+- [x] 閲覧・編集・共通部品の基盤を KUC とする方針が確定している
 - [x] KCFは外部描画へ縮小し、既存exportはKDV移譲まで維持する方針が合意済みである
 
 ### Tasks
@@ -55,7 +55,7 @@
 
 - [x] 2.1 `katana-ast-lint` のDoR/DoDを、共通AST lint gateとrepository分離後の統制として定義する
 - [x] 2.2 `katana-markdown-model` のDoR/DoDを、文書モデル、metadata schema、位置解決、parser境界として定義する
-- [x] 2.3 `katana-ui-widget` のDoR/DoDを、KMM metadata/display DTO確定後のFloem共通UI部品として定義する
+- [ ] 2.3 KMM の表示用 DTO の確定後、KUC が既に持つ部品と追加の共通化が必要な範囲を再評価する
 - [x] 2.4 `katana-document-viewer` のDoR/DoDを、KMM public DTOとKUW境界待ちとして定義する
 - [x] 2.5 `katana-language-editor` のDoR/DoDを、KMM metadata schemaとtarget resolution API待ちとして定義する
 - [x] 2.6 `katana-render-runtime` のDoR/DoDを外部描画 runtime 専用 crate として定義し、`katana-canvas-forge` のDoR/DoDを既存export維持・KDV移譲後のexport削除条件として定義する

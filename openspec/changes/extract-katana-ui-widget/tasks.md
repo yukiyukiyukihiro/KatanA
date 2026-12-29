@@ -4,7 +4,7 @@
 
 ### Definition of Ready
 
-- [ ] Floem移行方針が親OpenSpecで確定している
+- [ ] KUC の既存部品と不足する表示機能を照合する
 - [ ] P0 `katana-ast-lint` の共通品質ゲート方針が利用可能である
 - [ ] P1 KMMのmetadata/display DTO方針が利用可能である
 - [ ] KMM/kdp/kleで必要になる共通UI部品候補が列挙されている
@@ -32,7 +32,7 @@
 ### Tasks
 
 - [x] 2.1 `katana-ui-widget` repositoryを作成する
-- [ ] 2.2 Floem前提のcrate構成を定義する
+- [ ] 2.2 KUC と責務が重複しない構成を定義する
 - [ ] 2.3 metadata/unresolved表示の最小DTOを定義する
 - [ ] 2.4 P0 AST lintの実行入口を接続する
 

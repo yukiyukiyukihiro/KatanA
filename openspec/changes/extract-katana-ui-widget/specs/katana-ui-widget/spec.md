@@ -1,8 +1,8 @@
 ## ADDED Requirements
 
-### Requirement: Shared UI widgets are separated for Floem
+### Requirement: Shared UI widgets use KUC
 
-The system SHALL separate reusable Floem UI widgets from KatanA application-specific shell code.
+The system SHALL separate reusable KUC-based widgets from KatanA application-specific shell code.
 
 #### Scenario: Metadata UI is reused
 

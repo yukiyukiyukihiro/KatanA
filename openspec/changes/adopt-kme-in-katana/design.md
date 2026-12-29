@@ -8,7 +8,7 @@ KatanAは最終利用側として、KMM、editor、viewer、export、widgetを�
 - viewer/editor/exportは同じKMMモデルとmetadata targetを共有する。
 - editor-viewer同期制御はKatanAが持ち、KatanAがviewerまたはeditorへ命令する。
 - 既存fixtureの表示を落とさず移行する。
-- Floem前提で接続し、egui継続を統合条件にしない。
+- KUC に KDV と KLE を接続し、文書表示と編集の状態を同期する。
 - P0 `katana-ast-lint` を統合品質ゲートとして使う。
 
 ## Non-Goals

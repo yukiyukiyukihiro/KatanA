@@ -10,7 +10,7 @@ KatanA はMarkdownを「見る」「確認する」「必要箇所だけ直す�
 - KMM v0の仕様fixtureを `assets/fixtures/sample.md`、README badge、alert、description listで固定する
 - metadataはMarkdown本文へ埋め込まず、外部ファイルとして扱う
 - editorは保存直後のmetadata同期を担い、KMMは新旧本文とmetadataからtarget再対応を判定する
-- viewerはFloem前提のネイティブ表示でKMMモデルを消費する
+- KDV は KMM モデルを受け取り、文書フレームを KUC 上に表示できる形で返す
 - `katana-document-preview` は未リリース・未取り込みのため、`katana-document-viewer`（KDV）へ改名する
 - KDVはviewerとHTML/PDF/PNG/JPG exportを担う
 - KRRはMermaid、Draw.io、PlantUML、mathなどの外部描画 runtime を担う
@@ -38,7 +38,7 @@ KatanA はMarkdownを「見る」「確認する」「必要箇所だけ直す�
 
 - `openspec/changes/bootstrap-kme-document-model` in `katana-markdown-model`: KMM本体
 - `katana-language-editor`: 保存時metadata同期
-- `katana-document-viewer`: Floem viewerとHTML/PDF/PNG/JPG export
+- `katana-document-viewer`: 文書表示とHTML/PDF/PNG/JPG export
 - `katana-render-runtime`: 外部描画 runtime（Mermaid / Draw.io / PlantUML / math）
 - `katana-canvas-forge`: HTML / PDF / PNG / JPG export。既存exportはKDV移譲まで維持
 - `katana-ui-widget`: 共通UI部品分離の後続計画
