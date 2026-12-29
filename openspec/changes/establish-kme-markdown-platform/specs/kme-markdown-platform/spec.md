@@ -9,7 +9,7 @@ The system SHALL define KMM, editor, viewer, export, KatanA integration, and UI 
 - **WHEN** KMM platform work is planned
 - **THEN** `katana-markdown-model` owns the document model, metadata schema, and target resolution
 - **THEN** `katana-language-editor` owns metadata updates on save
-- **THEN** `katana-document-viewer` owns Floem viewer rendering and HTML/PDF/PNG/JPG export of KMM models
+- **THEN** `katana-document-viewer` owns document rendering and HTML/PDF/PNG/JPG export of KMM models
 - **THEN** `katana-render-runtime` owns external rendering for Mermaid, Draw.io, PlantUML, and math
 - **THEN** `katana-canvas-forge` owns document export (HTML / PDF / PNG / JPEG)
 - **THEN** `katana` owns integration and fixture authority
@@ -51,14 +51,14 @@ The system MUST NOT require KatanA-specific pagination or LLM annotation syntax 
 - **THEN** `README.md.metadata.json` is the standard naming pattern
 - **THEN** target identity includes path, node id, ranges, fingerprint, and surrounding context
 
-### Requirement: Floem is the viewer UI baseline
+### Requirement: KUC is the shared UI foundation
 
-The system SHALL treat Floem as the target UI framework for editor, viewer, and shared widgets.
+The system SHALL use KUC to present the KLE editor, the KDV viewer and shared widgets.
 
 #### Scenario: KMM model is displayed
 
 - **WHEN** the KMM model is displayed in KatanA viewer
-- **THEN** the target implementation is Floem native rendering
+- **THEN** KatanA displays KDV frames through KUC and routes editing operations to KLE
 - **THEN** egui-specific parser or widget internals are not exposed as the contract
 
 ### Requirement: KatanA owns editor-viewer synchronization

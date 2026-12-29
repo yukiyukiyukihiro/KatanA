@@ -2,7 +2,7 @@
 
 ## Note
 
-v0.28.0（Floem Phase 2・egui 完全除去）完了後、`views/` の egui `Ui` ブロックは Floem の vello/taffy ベースのコードに置き換わる。本 change の対象ファイル・関数名はその時点で再評価する。egui 移行前に着手する場合は、Floem 移行で書き直す箇所を重複作業しないよう範囲を絞ること。
+v0.23.0 の KUC 移行で画面の構成が変わるため、対象ファイルと関数を移行後に再確認する。移行前に着手する場合も、刷新対象の画面を重複して書き換えない。
 
 ## Goal
 
@@ -52,4 +52,4 @@ While running `cargo clippy --workspace --tests -- -D warnings` during the self-
 
 ### Recommendation
 
-These violations were not introduced by the headless-process enforcement work and were not fixed in that PR to keep the diff focused. They should be addressed either as part of `v9_9_9-technical-debt` (after the v0.28.0 Floem migration) or as a dedicated cleanup change targeted at `cargo clippy -- -D warnings` health.
+These violations were not introduced by the headless-process enforcement work and were not fixed in that PR to keep the diff focused. They should be addressed either as part of `v9_9_9-technical-debt` (after the v0.23.0 KUC migration) or as a dedicated cleanup change targeted at `cargo clippy -- -D warnings` health.

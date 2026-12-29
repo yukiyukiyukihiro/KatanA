@@ -18,7 +18,7 @@ KMMはMarkdown parserの置き換えではなく、KatanA ecosystemが共有す�
 - `sample.md`、README badge、alert、description listを仕様fixtureにする。
 - metadataをMarkdown本文に埋め込まず、外部ファイルで管理する。
 - editor保存時にmetadataを更新できる責務分担を定義する。
-- viewerはFloemネイティブ表示を前提にし、egui継続を前提にしない。
+- KDV の文書表示と KLE の編集操作を KUC 上で接続する。
 - KDVがviewerとHTML/PDF/PNG/JPG exportを担う。
 - KRRはMermaid、Draw.io、PlantUML、mathなどの外部描画 runtime を担う。
 - 分離順序を P0 `katana-ast-lint`、P1 `katana-markdown-model`、P2 `katana-ui-widget`、P3 その他として固定する。
@@ -61,7 +61,7 @@ metadata標準名は `README.md.metadata.json` とする。targetはfile path、
 
 `katana-document-preview` は未リリース・未取り込みのため、`katana-document-viewer`（KDV）へ改名する。
 
-KDVはKMM文書モデルをFloemで高速に表示する。hover、選択、AST単位コピー、unresolved metadata表示の入口を持つ。KDVはKMM public DTOを入力にしたHTML/PDF/PNG/JPG exportも担い、viewer表示とexportを同じrender pipelineへ寄せる。
+KDV は KMM 文書モデルから表示用フレームを生成する。KatanA は KUC の入力を KDV へ渡し、ホバー、選択、AST 単位コピー、未解決のメタデータ表示を扱う。KDV は KMM の公開 DTO から HTML/PDF/PNG/JPG を出力し、表示と変換の処理を共有する。
 
 ### Export Responsibility
 
@@ -77,7 +77,7 @@ KatanAが命令する先はviewerまたはeditorであり、KMMへscrollやselec
 
 ### UI Widget Boundary
 
-`katana-ui-widget` はFloem前提の共通UI部品repositoryとしてKMM後続に分離する。metadata badge、unresolved表示、tab、toolbar、copy/edit affordanceをKatanA本体へ閉じ込めない。既にkcuで見えている課題を踏まえ、KMMのmetadata/display DTOを待ってから分離範囲を確定する。
+KUC の既存部品を優先する。KMM の表示用 DTO が確定した段階で、メタデータ、未解決の表示、タブ、ツールバー、コピーや編集の操作のうち、共通化する範囲を KDV・KLE・KCU と照合する。
 
 ### KCF Existing Export Boundary
 
@@ -101,13 +101,13 @@ KCFで許可する範囲は、Mermaid、Draw.io、PlantUML、mathなどの外部
 
 `katana-ui-widget`:
 
-- DoR: KMMのmetadata/display DTOが利用可能で、KatanA/KDV/KLEで共有すべきFloem部品候補が列挙されている。
+- DoR: KMM の表示用 DTO が利用可能で、KatanA・KDV・KLE で共用する KUC 部品の候補が列挙されている。
 - DoD: metadata badge、unresolved表示、tabs、toolbar、copy/edit affordanceを共通UI部品として提供でき、KMM文書モデルやmetadata schemaを所有しない。
 
 `katana-document-viewer`:
 
 - DoR: KMM public DTOとKUW境界が利用可能である。
-- DoD: KMM modelからFloem native viewerを表示し、hover、選択、AST単位copy、unresolved metadata表示の入口を持つ。HTML/PDF/PNG/JPG exportはviewerと同じrender pipelineを使う。KMM parserを再実装しない。
+- DoD: KMM モデルを KDV で描画して KUC に表示し、ホバー、選択、AST 単位のコピー、未解決のメタデータ表示を検証する。HTML/PDF/PNG/JPG 出力も同じ変換処理を使い、KMM の解析を重複実装しない。
 
 `katana-language-editor`:
 
@@ -134,7 +134,7 @@ KCFで許可する範囲は、Mermaid、Draw.io、PlantUML、mathなどの外部
 - KMMを既存parserのASTラッパーにすると、表や同期位置の微調整が再びhackになる。
 - metadataを行番号だけで持つと、保存後に注釈やページングがずれる。
 - viewerとexportの仕様が別れると、見た目と出力が乖離する。
-- UI部品分離を遅らせると、KMM統合時にKatanA本体のFloem部品が肥大化する。
+- 共通化が遅れると、KMM 統合時に KatanA 内で KUC の部品を重複実装するリスクがある。
 - AST lint共通化を遅らせると、分離後repositoryごとにlint基準が割れ、品質統制が効かなくなる。
 - KUW repositoryが未作成のままKDVやKatanA本体でUI部品を増やすと、後から切り出す時にmetadata表示やcopy/edit操作の責務が崩れる。
 - KCFの新規export計画を先に完了扱いにすると、KMM、KDV、KUWの境界変更で評価対象がずれる。

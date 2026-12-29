@@ -1,12 +1,12 @@
 ## Context
 
-KatanAには既に `widgets` moduleがあり、egui依存の汎用部品が集まっている。Floem移行後、同じ構造をKatanA本体に残すと、KMM・preview・editorが使う共通部品の所有者が曖昧になる。
+KatanA の既存部品を KUC に移す際、文書に固有の表示と、共通の入力・描画を分ける。
 
 ただしUI widget分離をKMMより先に進めると、metadata表示、unresolved target、AST単位copy/editの表示DTOが固まる前にUI側の型が先行する。`kcu` で見えている課題も踏まえ、P2としてP0/P1後に境界を確定する。
 
 ## Goals
 
-- Floem前提の共通UI部品をKatanA本体から分離する。
+- KUC の部品を利用し、KMM に関わる表示の重複を防ぐ。
 - metadata表示、unresolved target表示、AST単位copy/edit actionを共有できるようにする。
 - kdp/kle/KatanAが同じUI部品を使えるようにする。
 - P0 `katana-ast-lint` の品質ゲートを前提にする。
@@ -21,9 +21,9 @@ KatanAには既に `widgets` moduleがあり、egui依存の汎用部品が集�
 
 ## Decisions
 
-### Floem Only
+### KUC の部品を優先する
 
-`katana-ui-widget` はFloem前提にする。egui互換層やWebView/Reactは持たない。
+v0.23.0 の刷新は KUC の公開部品で進める。後続の `katana-ui-widget` の検討は独立して扱い、別の UI 基盤や egui 互換層を追加しない。
 
 ### P2 Extraction
 

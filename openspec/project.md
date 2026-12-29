@@ -45,213 +45,48 @@ Zed と張り合っていない。Zed が狙っていない「レビュアー」
 
 ## コンポーネントマップ
 
-```text
-KatanA（シェル）
-  ├─ katana-document-viewer       Viewer / export（Markdown / HTML / PDF / PNG / JPG / 画像 / PDF / Office / CSV...）
-  ├─ katana-language-editor       テキスト編集 widget（言語非依存。KatanA は Markdown highlighter を注入）
-  ├─ katana-chat-ui               Chat サイドパネル + autofix diff surface（ACP / Ollama）
-  └─ katana-render-runtime (krr) 外部描画 runtime（Mermaid / Draw.io / PlantUML / math 等。egui 非依存）
-```
+KatanA は開いている文書、タブ、フォーカス、保存状態を管理し、各ライブラリの公開 API をつなぐ。以下は v0.23.0 の目標構成である。
 
-### 依存方向の原則
-
-- KatanA → 外部ライブラリ（一方向のみ）
-- KDV は viewer / export pipeline を持ち、必要に応じて KRR の外部描画結果を利用してよいが、editor-viewer 同期制御は持たない。
-- 外部ライブラリは LLM / ACP に依存しない（katana-chat-ui のみ例外）
-- editor-viewer同期制御はKatanAだけが持つ。KatanAがviewerまたはeditorへ命令する。
-
----
-
-## neutral interface パターン
-
-各外部ライブラリは 2-crate 構成を取る：
-
-```text
-katana-{name}          neutral interface（egui 非依存）← KatanA はここだけに依存
-katana-{name}-egui     egui 実装（MVP）
-```
-
-KatanA が依存する neutral interface が変わらない限り、egui 実装を差し替えても KatanA 側の変更はゼロ。
-
----
-
-## egui 採用の位置付けと制約
-
-egui は MVP 検証用として採用。検証速度とエコシステム統合を優先した選択であり、プロダクション品質の UI フレームワークとしての採用ではない。
-
-### 既知の egui 制約（ドキュメントレビューツールとして致命的なもの）
-
-| 制約 | 内容 |
-| --- | --- |
-| カラー絵文字非対応 | epaint の独自フォントアトラスが OS フォントフォールバックチェーンを無視する。SBIX/CBTF フォーマットのカラー絵文字（Apple Color Emoji 等）を正しく描画できない。エディタ・viewer 両面で致命的。 |
-| immediate mode の再描画コスト | 毎フレーム全体を再描画するため、大きいドキュメントや複数viewer表示時に CPU 消費が増大する。 |
-| IME との相性 | 日本語・中国語等の IME composition が egui TextEdit で不完全。確定前のインライン表示が正しく動作しないケースがある。 |
-| ネイティブ挙動との乖離 | スクロール慣性なし、システムフォント非一致、OS ネイティブなドラッグ操作の制限など、macOS ユーザーの期待と乖離する。 |
-
----
-
-## 独自 UI フレームワーク化の計画
-
-Zed（GPUI）を参考に、将来 KatanA 向けの独自 UI フレームワークを開発する。上記 egui 制約はすべてこれで解決できる。
-
-### 移行コストの見積もり
-
-| 範囲 | 移行コスト | 理由 |
+| 担当 | パッケージ | 責務 |
 | --- | --- | --- |
-| `katana-{name}`（neutral interface crate） | ゼロ | egui 非依存。そのまま再利用 |
-| `katana-core` / `katana-platform` | ゼロ | UI 非依存 |
-| `features/*`（v1.0.1 で整理予定） | ゼロ | pure Rust、egui ゼロ |
-| `katana-{name}-egui`（impl crate） | 中 | 独自フレームワーク版 impl に置き換えるだけ |
-| `views/` / `widgets/`（katana-ui） | 大 | egui API 直接使用。書き直しが必要 |
-| `shell/` / `frame/`（katana-ui） | 大 | eframe ライフサイクル依存 |
+| KUC | `katana-ui-core` | ウィンドウと描画面の契約、入力、レイアウト、共通部品、テーマ |
+| KDV | `katana-document-viewer` | Markdown・HTML・画像・PDF・Office 等の表示、操作、出力 |
+| KLE | `katana-language-editor` | 編集バッファ、選択、検索、置換、編集履歴 |
+| KCU | `katana-chat-ui` | チャットの下書き、添付、履歴、入力と表示の状態 |
+| KRR | `katana-render-runtime` | HTML・図表・数式等の描画。KDV などから利用する |
 
-**neutral interface と `features/*` を先に固めることが、egui 完全置換の前提条件。**
+- KatanA が KUC のイベントを対象の操作に変換し、KDV・KLE・KCU の結果を同じウィンドウに表示する。エディタとプレビューの同期は KatanA が担う。
+- KDV の文書フレームや KLE の編集操作に固有の UI 型を持ち込まない。共通の入力・描画処理は KUC に集める。
+- 依存は公開レジストリの安定版を使う。上流の修正が必要な場合は、その公開版を取り込んでから KatanA で再検証する。
 
-### 移行ロードマップ
+## 移行ロードマップ
 
-```text
-v0.23.0  katana-chat-ui v0.0.1 intake（ACP foundation・neutral interface）
-v0.24.0  katana-chat-ui v0.1.0 intake（chat panel widget + autofix diff surface）
-v0.25.0  katana-chat-ui future intake（document generation + translation overlay）
+次のマイナー版で UI を刷新する。文書関連の残課題は刷新後のパッチで一件ずつ扱い、AI の機能拡張はその後に進める。以下は実装予定であり、公開状況は各変更のタスクと検証記録で管理する。
 
-version なし  katana-render-runtime intake（外部描画 runtime 責務の分離）
-version なし  katana-document-viewer rename / KMM DTO viewer + export ownership 整理
-v0.22.26  katana-document-viewer v0.1.0 intake（kcf 依存を廃止し、preview / export を KDV 境界へ移行）
-v0.22.27  katana-document-viewer v0.1.1 + katana-render-runtime v0.3.3 intake（KDR wrapper 直接依存を廃止し、preview / export を KDV + KRR 境界へ移行）
-
-──── Floem 移行（egui 制約解消）────
-v0.26.0  Floem Phase 1 intake = editor + chat input（IME / カラー絵文字解消・最優先）
-v0.27.0  Floem Phase 2 intake = viewer（vello retained 描画）
-v0.28.0  Floem Phase 3 intake = chrome（toolbar / sidebar / split pane / window loop）+ egui / eframe ゼロ
-
-──── post-Floem ────
-version undecided  preview-driven local editing（review-first 編集体験、v0.29.0 は撤回済みで再利用しない）
-v1.0.0   desktop viewer polish（公式リリース）
-v1.0.1   internal refactoring（katana-ui 整理 + i18n formatter 抽象化）
-```
-
-各 phase は独立した release。検証範囲を狭めるため editor / viewer / chrome を別 release として段階的に切り替える。
-
----
-
-## KatanA が「知るべきこと」と「知るべきでないこと」
-
-### 知るべきこと（KatanA の責務）
-
-- どのファイルを開いているか
-- どのパネルを表示しているか（Viewer / Editor / Chat / Diagnostics）
-- ユーザーのナビゲーション操作
-- 外部ライブラリへの設定の受け渡し
-- macOS / Windows / Linux のプラットフォーム差異の吸収（ウィンドウ・ファイルシステム・OS API）
-
-### 知るべきでないこと（外部ライブラリの責務）
-
-- Markdown / PDF / Draw.io の描画方法
-- シンタックスハイライトの実装
-- LLM との通信・プロトコル
-- 図表の render 実装
-- 絵文字フォント管理
-
----
-
-## UI フレームワーク移行方針（egui → Floem）
-
-### なぜ egui を脱却するか
-
-KatanA は egui を MVP 検証用として採用したが、以下の課題がプロダクション品質のドキュメントレビューツールとして致命的であることが実証された：
-
-| 課題 | 内容 |
-| --- | --- |
-| カラー絵文字非対応 | epaint の独自フォントアトラスが OS フォントフォールバックチェーンを無視。Apple Color Emoji（SBIX/CBTF）が描画できない。エディタ入力・chat 入力・viewer の全面で欠落する |
-| IME 不完全 | egui TextEdit の IME composition が不完全。日本語入力の確定前インライン表示が正しく動作しない。chat 入力・editor 入力の両方で発生する |
-| レイアウト拡張不可 | egui_commonmark がレイアウト変更の拡張点を持たず、viewer の行間・マージン調整のために vendor/ にライブラリ本体を持ち込むことになった。upstream 更新を取り込めなくなる破壊的負債 |
-| immediate mode の再描画コスト | 毎フレーム全体を再描画するため、大きいドキュメントや複数viewer表示時に CPU 消費が増大する |
-
-これらは egui のアーキテクチャに起因する根本的な制約であり、workaround では解決できない。
-
-### egui MVP の価値
-
-egui で動く実装を作ったことで以下が確定した：
-
-- 必要な UX・レイアウトの形が実証済み
-- vendor パッチが必要になる箇所が特定済み
-- IME・絵文字の問題が具体的な痛みとして明確化
-- neutral interface 設計の判断材料が揃った
-
-**egui MVP は仕様確定のコストであり、設計の失敗ではない。** 問題は「neutral interface なしで直接実装を積み重ねた」ことであり、今回の外部ライブラリ分離でその負債を返している。
-
-### 採用技術スタック
-
-| 層 | 採用 | 理由 |
+| 予定版 | 計画 | 完了の目安 |
 | --- | --- | --- |
-| **UI フレームワーク** | Floem | Rust 純正・クロスプラットフォーム（macOS/Linux/Windows）・vello+cosmic-text+taffy+winit を内包。拡張点が open で vendor パッチ不要 |
-| **文字描画・shaping** | cosmic-text | HarfBuzz ベース。システムフォント直アクセス・カラー絵文字（SBIX/CBTF）・IME composition 完全対応 |
-| **2D レンダリング** | vello（wgpu） | compute-shader ベース 2D 描画。Metal/DX12/Vulkan で KatanA 固有の描画要件を vendor パッチなしで実現できる |
-| **レイアウト** | taffy | flexbox + CSS Grid。Floem が内部で使用。split pane・sidebar が自然に書ける |
-| **アーキテクチャ参考** | GPUI（Zed） | Entity モデル・Context パターン・非同期タスク設計・テキストエディタコアの設計を参考書として活用 |
+| v0.23.0 | [KUC への刷新](changes/v0-23-0-kuc-desktop/tasks.md) | KDV・KLE・KCU を接続し、egui と eframe を完全に外す |
+| v0.23.1 | [Office の描画精度](changes/v0-23-1-office-fidelity/tasks.md) | 原本に対する独立評価で各対象 95 点以上。欠落と配置も検査する |
+| v0.23.2 | [文書キャッシュの永続化](changes/v0-23-2-document-cache/tasks.md) | Office・PDF・HTML をアプリ再起動後も再利用する |
+| v0.23.3 | [大量文書の起動復旧](changes/v0-23-3-session-recovery/tasks.md) | macOS で復元に失敗しても保存状態を手で消さずに起動できるようにする |
+| v0.23.4 | [長文 HTML の描画性能](changes/v0-23-4-html-performance/tasks.md) | SVG の初回描画、ピークメモリ、再表示を改善する |
+| v0.23.5 | [PPTX の互換性](changes/v0-23-5-pptx-compatibility/tasks.md) | ZIP ヘッダーに長さがない正規ファイルの受入を実配布版で確認する |
+| v0.24.0 | [AI 接続の共通化](changes/v0-24-0-acp-integration/tasks.md) | ACP の公開インターフェースを採用する |
+| v0.25.0 | [チャットと修正提案](changes/v0-25-0-chat-and-autofix/tasks.md) | 文書の文脈、ストリーミング、診断からの差分確認と適用を接続する |
+| v0.26.0 | [文書生成と翻訳](changes/v0-26-0-generation-and-translation/tasks.md) | 挿入・新規作成・テンプレート生成と動的な英語表示の翻訳を追加する |
+| 版未定 | [プレビューからの局所編集](changes/future-preview-driven-local-editing/tasks.md) | KUC への移行後、選択箇所を確認して編集できるようにする |
+| v1.0.0 | [デスクトップ版の仕上げ](changes/v1-0-0-desktop-viewer-polish/tasks.md) | 主要操作、アクセシビリティ、各 OS の配布品質を確認する |
+| v1.0.1 | [内部構造とテストの整理](changes/v1-0-1-internal-refactoring-test-hardening/tasks.md) | 表示、設定、多言語対応の責務と検査を整理する |
 
-**Rust 純正のみ採用。React / TypeScript / WebView は使用しない。**
+[旧版の調査記録](changes/post-v0-22-41-document-fidelity-regressions/tasks.md) は当時の実測と判断を残す。v0.23.1〜v0.23.5 の完了は各版の実配布物で判定する。撤回済みの v0.29.0 は再利用しない。
 
-### Floem をベース、GPUI/Zed を参考書として使う判断根拠
+## UI 刷新で維持する体験
 
-- **Floem**：wgpu ベースでクロスプラットフォームが保証されている。GPUI は Metal ファーストで Linux/Windows は後発
-- **GPUI/Zed**：Zed のソースコードは公開されており、エディタ・ドキュメント系アプリの実装参考として最高の教材。Floem で解けない問題は Zed 実装を解析して同じ問題を Floem 上で解く。どうしても Floem で実現できない場合は GPUI の該当 crate を直接依存することも検討する
+- 入力中の日本語をその場で変換でき、確定と取消が編集中の文書やチャットの下書きに正しく反映される。カラー絵文字は入力欄、履歴、プレビューで確認する。
+- 画面サイズ、表示倍率、タブ数が変わっても、選択、ショートカット、スクロール、ドラッグとクリックの対象がずれない。
+- 大きな文書を開いても操作を続けられ、閉じた文書の処理は終了する。既存の応答時間とメモリの基準を維持する。
+- コンテンツの描画、言語ごとの編集処理、AI との通信をアプリ内で重複実装しない。AI を設定しない場合も閲覧と編集を維持する。
 
-### impl crate の移行対応
+## 移行の完了条件
 
-各外部ライブラリは `-egui` impl を `-floem` impl に差し替える：
-
-```text
-katana-language-editor-egui   →   katana-language-editor-floem
-katana-chat-ui-egui           →   katana-chat-ui-floem
-katana-document-viewer-floem  ←   katana-document-preview から改名して採用
-KatanA chrome（views/widgets）→   Floem views（taffy layout）
-```
-
-KatanA の `Cargo.toml` の impl crate 行を変えるだけ。neutral interface は全フェーズを通して変わらない。
-
-### 移行フェーズ（KatanA リリースとの対応）
-
-```text
-Phase 1  入力サーフェス（最優先）= v0.26.0
-  katana-language-editor-floem   ← editor input（IME・絵文字解決）
-  katana-chat-ui-floem           ← chat input（IME・絵文字解決）
-  eframe は paint_callback 経由で共存可能。段階移行できる
-
-Phase 2  viewer 層 = v0.27.0
-  katana-document-viewer-floem  ← vello で retained 描画
-  PDF / 画像 / 図表も同じ surface で統一
-  vendor/egui_commonmark/ パッチをここで除去
-
-Phase 3  chrome 層（最後）= v0.28.0
-  toolbar / sidebar / split pane / window loop を taffy + vello で実装
-  eframe / egui / egui_extras / egui_* を完全除去。winit を直接使う
-```
-
-各 Phase は KatanA の独立 release として段階的に切り替える。検証範囲を狭めるため、editor + chat input → viewer → chrome の順で 3 release に分割している。
-
----
-
-## KatanA リポジトリの責務（確定）
-
-```text
-katana-xxx repos    各ライブラリの実装 + 単体テスト（UT）
-         ↓ git dependency として intake
-KatanA              組み上げ（assembly）+ 統合テスト（IT）のみ
-```
-
-**KatanA に実装コードが増えたらアーキテクチャの失敗というシグナル。**
-
-KatanA が担うのは：
-
-- 各ライブラリを git dependency として intake する
-- `EditorConfig` / `ViewerConfig` / `ChatConfig` 等を組み立てて各 widget に渡す
-- ウィンドウ・ライフサイクル・プラットフォーム差異の吸収
-- 統合テスト（各ライブラリが組み合わさって正しく動くことの検証）
-
-KatanA が担わないのは：
-
-- 文字描画の実装
-- Markdown / PDF / 図表のレンダリング実装
-- LLM / ACP の通信実装
-- シンタックスハイライトの実装
+[移行仕様](changes/v0-23-0-kuc-desktop/specs/kuc-desktop/spec.md) に従い、macOS・Windows・Linux で実際の入力と描画を検査する。アプリ本体に加え、テストや画面検査も含めて egui・eframe の直接依存と推移的依存をゼロにする。旧 UI を有効にする機能フラグや専用の vendor パッチも残さない。

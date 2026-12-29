@@ -1,22 +1,22 @@
 ## Why
 
-KMM統合では、metadata表示、unresolved表示、AST単位コピー、局所編集、tab、toolbar、badge、inline actionなど、共通UI部品が増える。これらをKatanA本体の `katana-ui/src/widgets` に積み続けると、Floem移行後もアプリ本体が肥大化し、kdp/kle/kcfとの境界が曖昧になる。
+KMM のメタデータ、未解決の表示、AST 単位のコピーと局所編集には、複数の画面で再利用する部品が必要になる。
 
-`katana-ui-widget` をP2として分離し、Floem前提の共通UI部品をKatanA ecosystemで共有できるようにする。P0 `katana-ast-lint` とP1 `katana-markdown-model` の境界を受けてから、metadata表示やAST単位操作のUI責務を決める。
+v0.23.0 では KUC の公開部品を使う。P0 の共通検査と P1 の KMM 表示用 DTO が整った後、KUC の部品では扱えない用途を P2 の検討対象にする。
 
 ## What Changes
 
 - `katana-ui-widget` repositoryの分離計画を作る
-- 対象をFloem前提の共通UI部品に限定する
+- KUC 上で共有する表示部品の責務を定義する
 - KMM metadata表示、unresolved target表示、copy/edit action、tab/toolbar、badge表示を候補にする
-- egui widgetの移植先ではなく、Floem時代の共通UI部品として設計する
+- KUC の入力、テーマ、レイアウトを再利用する
 - `kcu` で見えている課題を踏まえ、KMMのmetadata/display DTOが固まる前にUI側だけを先走らせない
 
 ## Capabilities
 
 ### New Capabilities
 
-- `katana-ui-widget`: Floem前提の共通UI部品をKatanA本体から切り出す
+- `katana-ui-widget` — KUC 上で共有するメタデータ表示と操作の範囲を決める
 
 ## Impact
 

@@ -8,7 +8,7 @@ KMM、katana-language-editor、katana-document-viewer、katana-render-runtime、
 
 - KatanAはKMMをMarkdown文書仕様の正本として参照する
 - KatanA統合前にP0 `katana-ast-lint` の共通品質ゲートを参照する
-- viewerは `katana-document-viewer` のFloem実装経由でKMMモデルを表示する
+- KDV が KMM モデルを描画し、KatanA はその結果を KUC 上に表示する
 - editorは `katana-language-editor` の保存時metadata同期を使う
 - exportはKDVのviewer/export pipelineへ寄せる。KCF既存exportはKDV同等機能が入るまで維持する
 - editor-viewer同期制御はKatanAが担い、KatanAがviewerまたはeditorへ命令する
