@@ -3968,7 +3968,7 @@ dependencies = [
 
 [[package]]
 name = "katana-core"
-version = "0.22.55"
+version = "0.22.56"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -4115,7 +4115,7 @@ dependencies = [
 
 [[package]]
 name = "katana-platform"
-version = "0.22.55"
+version = "0.22.56"
 dependencies = [
  "anyhow",
  "cc",
@@ -4394,7 +4394,7 @@ dependencies = [
 
 [[package]]
 name = "katana-ui"
-version = "0.22.55"
+version = "0.22.56"
 dependencies = [
  "anyhow",
  "arboard",
