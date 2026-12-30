@@ -1,12 +1,31 @@
 """外部同期の単体契約。"""
 
 import json
+import sys
 import unittest
 
 from registry_sync_fixture import RegistrySyncFixture
 
 
 class SyncExternalTests(RegistrySyncFixture):
+    def test_system_bash_preserves_other_runs_and_removes_own_directory(self):
+        # macOS では PATH の先頭が Homebrew でも配布スクリプトの標準シェルを検査する。
+        if sys.platform == "darwin":
+            (self.bin / "bash").symlink_to("/bin/bash")
+        other = self.root / "katana-winget.other"
+        other.mkdir()
+        marker = other / "in-use"
+        marker.write_text("other run")
+        for mode, status in (("generation-failure", "failed"), ("wrong-locale", "failed"),
+                             ("success", "success")):
+            with self.subTest(mode=mode):
+                result = self._run(komac_mode=mode)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(self._targets(self._result())["winget"]["status"], status)
+                self.assertEqual(list(self.root.glob("katana-winget.*")), [other])
+                self.assertEqual(marker.read_text(), "other run")
+                self.assertNotIn(b"unbound variable", result.stderr)
+
     def test_existing_or_uncertain_version_never_submits(self):
         for mode, status, reason in (
             ("published", "skipped", "already_published"),

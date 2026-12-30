@@ -18,7 +18,8 @@ submit_winget() {
 }
 
 prepare_and_submit_winget() (
-    local script_dir state manifest_dir decision reason
+    # Bash 3.2 の EXIT は local の解放後に走る。作業パスはサブシェルの終了まで保持する。
+    local script_dir state decision reason
     script_dir=$(dirname "${BASH_SOURCE[0]}") || exit 1
     state=$(python3 -B "$script_dir/winget_submission.py" "$VERSION" 2>/dev/null) || exit 1
     if [[ "$state" != submit ]]; then
