@@ -45,7 +45,7 @@ def fork_response(path, mode, updated):
     if path == f"{UPSTREAM}/git/ref/heads/master":
         return ref("c" * 40 if mode == "moved" and updated else SOURCE)
     if path == f"{FORK}/git/ref/heads/master":
-        changed = {"behind", "create-ref-failure", "ahead", "diverged", "stale", "denied", "race", "moved"}
+        changed = {"behind", "create-ref-failure", "ahead", "diverged", "stale", "denied", "malformed-status", "race", "moved"}
         return ref(TARGET if mode in changed and (mode == "stale" or not updated) else SOURCE)
     if path == f"{UPSTREAM}/compare/{SOURCE}...{TARGET}?per_page=1":
         return {"status": mode if mode in {"ahead", "diverged"} else "behind",
@@ -65,8 +65,10 @@ def request(args, mode):
     assert data == {"sha": SOURCE, "force": False} and data["force"] is False
     with log.open("x") as stream:
         json.dump(data, stream)
-    if mode == "denied":
-        print(os.environ["WINGET_GH_TOKEN"], file=sys.stderr)
+    if mode in {"denied", "malformed-status"}:
+        secret = os.environ["WINGET_GH_TOKEN"]
+        print(json.dumps({"status": "403" if mode == "denied" else f"403 {secret}", "message": secret}))
+        print(secret, file=sys.stderr)
         raise SystemExit(1)
     return ref(SOURCE)
 

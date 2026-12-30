@@ -1,5 +1,5 @@
 submit_winget() {
-    local result reason
+    local result reason updater_exit http_status
     if ! komac list "$PACKAGE_ID" --token "$WINGET_GH_TOKEN" >/dev/null 2>&1; then
         record_target winget failed package_lookup_failed
         return
@@ -8,11 +8,15 @@ submit_winget() {
         record_target winget failed submission_state_unknown
         return
     fi
-    read -r reason WINGET_FORK WINGET_FORK_SYNC <<< "$result"
+    read -r reason WINGET_FORK WINGET_FORK_SYNC updater_exit http_status <<< "$result"
     export WINGET_FORK WINGET_FORK_SYNC
     case "$reason" in
         already_published|submission_pending) record_target winget skipped "$reason" ;;
         submission_completed) record_target winget success "$reason" ;;
+        fork_sync_failed)
+            record_target winget failed "$reason" "$updater_exit" "$http_status"
+            echo "WinGet fork update: exit=${updater_exit:-unknown}, http=${http_status:-unknown}"
+            ;;
         *) record_target winget failed "$reason" ;;
     esac
 }

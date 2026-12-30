@@ -7,10 +7,21 @@ import unittest
 from registry_sync_fixture import RegistrySyncFixture
 from winget_fork import synchronize
 from winget_read_fixture import FORK, UPSTREAM, TARGET, SOURCE, ref, response
-from winget_submission import prepare
+from winget_submission import prepare, update_error_codes
 
 
 class WinGetForkTests(unittest.TestCase):
+    def test_only_http_errors_and_positive_exit_codes_are_reported(self):
+        for data, expected in (
+            (b'{"status":429}', (1, 429)), (b'{"status":"503"}', (1, 503)),
+            (b'{"status":200}', (1,)), (b'{"status":"403\\nSECRET"}', (1,)),
+            (b'{}', (1,)), (b'[]', (1,)), (b'invalid', (1,)), (None, (1,)),
+        ):
+            with self.subTest(data=data):
+                error = subprocess.CalledProcessError(1, ["gh"], output=data)
+                self.assertEqual(update_error_codes(error), expected)
+        self.assertEqual(update_error_codes(subprocess.CalledProcessError(-9, ["gh"])), ())
+
     def test_wrong_identity_or_inconsistent_comparison_never_writes(self):
         compare = f"{UPSTREAM}/compare/{SOURCE}...{TARGET}?per_page=1"
         for endpoint, values in (
@@ -81,6 +92,7 @@ class WinGetForkOutcomeTests(RegistrySyncFixture):
             ("diverged", "diverged", "blocked", "fork_not_safe"),
             ("unknown-fork", "unknown", "blocked", "fork_not_safe"),
             ("denied", "behind", "failed", "fork_sync_failed"),
+            ("malformed-status", "behind", "failed", "fork_sync_failed"),
             ("stale", "behind", "unverified", "fork_sync_unverified"),
             ("moved", "behind", "unverified", "fork_sync_unverified"),
             ("race", "behind", "verified", "submission_pending"),
@@ -95,6 +107,14 @@ class WinGetForkOutcomeTests(RegistrySyncFixture):
                 self.assertEqual((target["fork_status"], target["fork_sync"]), (before, sync))
                 self.assertEqual(target["status"], "skipped" if mode == "race" else "failed")
                 self.assertEqual(target["reason"], reason)
+                if mode == "denied":
+                    self.assertEqual((target["updater_exit_code"], target["http_status"]), (1, 403))
+                    self.assertIn(b"WinGet fork update: exit=1, http=403", result.stdout)
+                elif mode == "malformed-status":
+                    self.assertEqual(target["updater_exit_code"], 1)
+                    self.assertIsNone(target["http_status"])
+                else:
+                    self.assertNotIn("http_status", target)
                 self.assertTrue(all(targets[name]["status"] == "success" for name in ("homebrew", "linuxbrew")))
                 self.assertEqual(self.fork_log.exists(), before == "behind")
                 self.assertNotIn("submit", [json.loads(row)[0] for row in self.command_log.read_text().splitlines()])
