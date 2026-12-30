@@ -158,7 +158,8 @@ class ArchiveProductScope(unittest.TestCase):
 class ArchiveBindingTests(unittest.TestCase):
     def test_archive_proof_requires_registered_branch_and_matching_receipt(self):
         from archive_product_scope import archive_binding, validate_assets
-        for version, change in (("v0.22.52", CHANGE), ("v0.22.55", "v0-22-55-bound-document-tabs")):
+        for version, change in (("v0.22.52", CHANGE), ("v0.22.55", "v0-22-55-bound-document-tabs"),
+                                ("v0.22.56", "v0-22-56-winget-fork-sync")):
             name = f"release/{version}-public-release-evidence"
             self.assertEqual(archive_binding(name), (version, change))
             for wrong in (name + "-extra", name.replace("release/", ""), f"release/{version}"):
@@ -167,13 +168,13 @@ class ArchiveBindingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "release mismatch"):
                 validate_assets({"version": "v0.22.54", "release_id": 1}, {"id": 1}, version)
         with self.assertRaises(ValueError):
-            archive_binding("release/v0.22.56-public-release-evidence")
+            archive_binding("release/v0.22.560-public-release-evidence")
 
     def test_archive_verifier_falls_back_to_all_checks_on_unproven_changes(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/test-and-build.yml").read_text()
         step = workflow.split("id: archive_scope", 1)[1].split("      - name:", 1)[0]
-        for version in ("v0.22.52", "v0.22.55"):
+        for version in ("v0.22.52", "v0.22.55", "v0.22.56"):
             self.assertIn(f"github.head_ref == 'release/{version}-public-release-evidence'", step)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", step)
         self.assertIn("github.base_ref == 'master'", step)

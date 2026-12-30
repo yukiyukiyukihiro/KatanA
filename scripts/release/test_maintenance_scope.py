@@ -28,6 +28,7 @@ class MaintenanceScopeTests(unittest.TestCase):
         for path in (
             "check-maintenance-scope.py", "check-pr-ready.sh", "classify-release-change.py",
             "resolve-readiness-target.sh", "select-pr-readiness-mode.sh", "automatic_publication_scope.py",
+            "check-openspec-task-phase.py",
         ):
             self.write(f"scripts/release/{path}", (SOURCE / path).read_text(), executable=path.endswith(".sh"))
         self.write("scripts/release/preflight.sh", '#!/bin/sh\nprintf "preflight-ran:%s:%s\\n" "$1" "$KATANA_OPENSPEC_TASK_GATE"\n', executable=True)

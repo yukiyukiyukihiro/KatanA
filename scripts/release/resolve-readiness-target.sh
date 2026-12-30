@@ -160,12 +160,11 @@ fi
 select_maintenance_archive() {
     local change
     case "$TARGET_VERSION" in
-        0.22.52) change=v0-22-52-release-backlog ;;
-        0.22.53) change=v0-22-53-repair-fullscreen-sidebar-html-scroll ;;
-        0.22.54) change=v0-22-54-linux-desktop-integration ;;
-        0.22.55) change=v0-22-55-bound-document-tabs ;;
+        0.22.52|0.22.53|0.22.54|0.22.55|0.22.56) ;;
         *) return 0 ;;
     esac
+    change=$(python3 -B scripts/release/check-openspec-task-phase.py --required-change "$TARGET_VERSION") || return 1
+    [[ -n "$change" ]] || return 1
     if [[ ! -e "openspec/changes/$change" ]]; then
         export KATANA_ARCHIVED_MAINTENANCE=true
         TASK_GATE_MODE=post-release-evidence

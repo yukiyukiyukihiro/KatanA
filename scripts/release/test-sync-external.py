@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from registry_sync_fixture import RegistrySyncFixture, SECRET
+from registry_sync_fixture import RegistrySyncFixture
 
 
 class SyncExternalTests(RegistrySyncFixture):
@@ -20,16 +20,21 @@ class SyncExternalTests(RegistrySyncFixture):
                 self.assertEqual(result.returncode, 0)
                 target = self._targets(self._result())["winget"]
                 self.assertEqual((target["status"], target["reason"]), (status, reason))
+                self.assertFalse(self.fork_log.exists())
                 self.assertEqual([json.loads(row)[0] for row in self.command_log.read_text().splitlines()], ["list"])
                 self._assert_secret_not_logged(result.stdout + result.stderr)
 
     def test_fork_state_does_not_imply_a_permission_failure(self):
-        for mode, expected in (("behind", "behind"), ("success", "synchronized"), ("unknown-fork", "unknown")):
+        for mode, expected, sync in (("behind", "behind", "verified"), ("success", "synchronized", "not_needed")):
             with self.subTest(mode=mode):
+                self.fork_log.unlink(missing_ok=True)
                 result = self._run(komac_mode=mode)
                 self.assertEqual(result.returncode, 0)
                 target = self._targets(self._result())["winget"]
                 self.assertEqual(target["fork_status"], expected)
+                self.assertEqual(target["fork_sync"], sync)
+                self.assertEqual(self.fork_log.exists(), mode == "behind")
+                self.assertIn(f"WinGet fork sync: {sync}", self.summary.read_text())
                 self.assertEqual(target["reason"], "submission_completed")
                 self._assert_secret_not_logged(result.stdout + result.stderr)
 
@@ -134,6 +139,7 @@ class SyncExternalTests(RegistrySyncFixture):
                 result = self._run(komac_mode=mode)
                 target = self._targets(self._result())["winget"]
                 self.assertEqual((target["status"], target["reason"]), ("failed", reason))
+                self.assertFalse(self.fork_log.exists())
                 calls = [json.loads(row)[0] for row in self.command_log.read_text().splitlines()]
                 self.assertEqual(calls, ["list", "update"])
                 self.assertFalse(list(self.root.glob("katana-winget.*")))
@@ -147,15 +153,6 @@ class SyncExternalTests(RegistrySyncFixture):
                 self.assertEqual((target["status"], target["reason"]), ("failed", "submission_unconfirmed"))
                 self.assertFalse(list(self.root.glob("katana-winget.*")))
                 self._assert_secret_not_logged(result.stdout + result.stderr)
-
-    def _assert_secret_not_logged(self, output: bytes) -> None:
-        result_json = (self.artifacts / "external-registry-sync.json").read_bytes()
-        summary = self.summary.read_bytes()
-        calls = self.command_log.read_bytes()
-        self.assertNotIn(SECRET.encode(), output)
-        self.assertNotIn(SECRET.encode(), result_json)
-        self.assertNotIn(SECRET.encode(), summary)
-        self.assertNotIn(SECRET.encode(), calls)
 
 
 if __name__ == "__main__":

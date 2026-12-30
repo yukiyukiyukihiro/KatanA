@@ -16,6 +16,7 @@ TARGET_RESULTS=()
 FAILURE_COUNT=0
 WINGET_FAILURE=0
 WINGET_FORK=not_checked
+WINGET_FORK_SYNC=not_checked
 
 record_target() {
     local name=$1
@@ -71,6 +72,7 @@ else
 fi
 
 export WINGET_FORK="${WINGET_FORK:-not_checked}"
+export WINGET_FORK_SYNC="${WINGET_FORK_SYNC:-not_checked}"
 python3 - "$RESULT_FILE" "$VERSION" "$TAG" "${TARGET_RESULTS[@]}" <<'PY'
 import json
 import pathlib
@@ -85,6 +87,7 @@ for value in sys.argv[4:]:
     target = {"name": name, "status": status, "reason": reason}
     if name == "winget":
         target["fork_status"] = os.environ["WINGET_FORK"]
+        target["fork_sync"] = os.environ["WINGET_FORK_SYNC"]
     if helper_exit:
         target["updater_exit_code"] = int(helper_exit)
         target["http_status"] = int(http_status) if http_status else None
@@ -127,6 +130,7 @@ with summary_path.open("a", encoding="utf-8") as summary:
         summary.write(f"| {name} | {status} | {detail} |\n")
     if os.environ["WINGET_FORK"] != "not_checked":
         summary.write("\nWinGet fork status: " + os.environ["WINGET_FORK"] + "\n")
+        summary.write("\nWinGet fork sync: " + os.environ["WINGET_FORK_SYNC"] + "\n")
 PY
 fi
 

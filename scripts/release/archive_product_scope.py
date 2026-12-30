@@ -6,7 +6,7 @@ import re
 import runpy
 import subprocess
 
-from archive_51 import git, verify_scope, SPEC, TABS
+from archive_51 import git, verify_scope, SPEC, TABS, WINGET
 from automatic_publication_scope import preserved_archive
 from ci_run_admission import job_history_command
 from ci_run_receipt import make_receipt
@@ -24,7 +24,7 @@ TITLE = "# release-verification Specification\n\n## Purpose\n\n公開元と配�
 
 
 def archive_binding(branch):
-    for tag, change in ((TAG, CHANGE), ("v0.22.55", TABS)):
+    for tag, change in ((TAG, CHANGE), ("v0.22.55", TABS), ("v0.22.56", WINGET)):
         if branch == f"release/{tag}-public-release-evidence":
             return tag, change
     raise ValueError("archive branch does not identify a supported release")
