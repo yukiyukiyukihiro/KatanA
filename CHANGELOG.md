@@ -2,6 +2,13 @@
 
 All notable changes to KatanA Desktop. This file records the changes to KatanA Desktop.
 
+## [0.22.56] - 2026-12-30 04:07:22 (UTC)
+
+### 🐛 Bug Fixes
+
+- Keep WinGet updates on track by syncing package information before submission and checking for duplicates.
+- Fix an issue where a desktop service message on Linux could interrupt desktop integration or cause excessive memory use.
+
 ## [0.22.55] - 2026-12-28 12:37:06 (UTC)
 
 ### 🐛 Bug Fixes
@@ -1892,3 +1899,5 @@ All notable changes to KatanA Desktop. This file records the changes to KatanA D
 - Tighten coverage — removed ignore-filename-regex, abolished coverage-off attributes, enforced 100% Regions
 - Address differences in LLVM coverage calculation and tighten 100% test gate
 - Add integration tests for persistence round-trip
+
+[0.22.56]: https://github.com/yukiyukiyukihiro/KatanA/releases/tag/v0.22.56

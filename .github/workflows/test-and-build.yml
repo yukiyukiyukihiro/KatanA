@@ -131,7 +131,7 @@ jobs:
         run: bash .github/scripts/check-docs-change-scope.sh
       - name: Match archived records to the verified product and published source
         id: archive_scope
-        if: github.event_name == 'pull_request' && (github.head_ref == 'release/v0.22.52-public-release-evidence' || github.head_ref == 'release/v0.22.55-public-release-evidence') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'release/v0.22.52-public-release-evidence' || github.head_ref == 'release/v0.22.55-public-release-evidence' || github.head_ref == 'release/v0.22.56-public-release-evidence') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -147,7 +147,7 @@ jobs:
         id: audit_reason_tool
         if: steps.docs_scope.outputs.audit_reason_only == 'true'
         continue-on-error: true
-        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: cargo-deny@0.22.3
           fallback: none
@@ -242,7 +242,7 @@ jobs:
 
       - name: Install just
         if: needs.docs-scope.outputs.skip_product_checks != 'true'
-        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: just
           fallback: none
@@ -489,7 +489,7 @@ jobs:
 
       - name: Install coverage tool
         if: runner.os == 'macOS' && (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')) && needs.docs-scope.outputs.skip_product_checks != 'true'
-        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: cargo-llvm-cov@0.9.4
           fallback: none
@@ -554,7 +554,7 @@ jobs:
 
       - name: Install just
         if: needs.docs-scope.outputs.skip_product_checks != 'true'
-        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: just
           fallback: none
@@ -633,7 +633,7 @@ jobs:
 
       - name: Install cargo-deny
         if: needs.docs-scope.outputs.audit_reason_only != 'true'
-        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: cargo-deny@0.22.3
           fallback: none
