@@ -16,6 +16,7 @@ def dependencies(packages, name):
 
 class LinuxDesktopDependencies(unittest.TestCase):
     def test_application_and_screenshot_use_the_same_unix_adapter(self):
+        resolved = set()
         for root in (ROOT, ROOT / "scripts/screenshot"):
             with self.subTest(root=root):
                 manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
@@ -30,7 +31,9 @@ class LinuxDesktopDependencies(unittest.TestCase):
                 # 片方の経路だけに旧版が残った場合も検出する。脆弱性判定は cargo-deny が担う。
                 versions = [p["version"] for p in packages if p["name"] == "zbus"]
                 self.assertEqual(len(versions), 1, versions)
-                self.assertGreaterEqual(tuple(map(int, versions[0].split("."))), (6, 9, 0))
+                self.assertGreaterEqual(tuple(map(int, versions[0].split("."))), (6, 11, 0))
+                resolved.add(versions[0])
+        self.assertEqual(len(resolved), 1, resolved)
 
     def test_bridge_is_private_and_uses_the_published_backend(self):
         manifest = tomllib.loads((BRIDGE / "Cargo.toml").read_text(encoding="utf-8"))

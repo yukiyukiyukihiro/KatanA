@@ -20,7 +20,7 @@ sys-locale = "0.3.2"
 
 [target.'cfg(not(any(target_os = "macos", target_os = "windows")))'.dependencies]
 pollster = "1.0.3"
-zbus = "6.9.0"
+zbus = "6.11.0"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
