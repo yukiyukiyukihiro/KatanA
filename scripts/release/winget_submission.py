@@ -88,8 +88,38 @@ def prepare(version, api=github):
     return state, before, sync
 
 
+def update_error_codes(error):
+    # gh が返す本文には機密情報が含まれ得るため、数値の終了コードと HTTP 状態だけを渡す。
+    if not 1 <= error.returncode <= 255:
+        return ()
+    try:
+        payload = json.loads(error.stdout or b"")
+    except (ValueError, RecursionError):
+        return (error.returncode,)
+    status = str(payload.get("status")) if isinstance(payload, dict) else ""
+    if re.fullmatch(r"[45][0-9]{2}", status):
+        return error.returncode, int(status)
+    return (error.returncode,)
+
+
+def sync_report(version):
+    codes = ()
+
+    def request(path, *, fast_forward_to=None):
+        nonlocal codes
+        try:
+            return github(path, fast_forward_to=fast_forward_to)
+        except subprocess.CalledProcessError as error:
+            if fast_forward_to is not None:
+                codes = update_error_codes(error)
+            raise
+
+    result = prepare(version, request)
+    return (*result, *codes)
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--sync"]:
-        print(*prepare(sys.argv[1]))
+        print(*sync_report(sys.argv[1]))
     else:
         print(submission_state(sys.argv[1]))
