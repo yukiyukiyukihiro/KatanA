@@ -60,6 +60,12 @@ class SyncOnlyTest(RegistrySyncFixture):
         self.assertEqual(report["result"], "failed")
         self.assertNotIn("http_status", report)
 
+    def test_invalid_update_receipt(self):
+        report = self.invoke("invalid-fork-receipt")
+        self.assertTrue(self.fork_log.exists())
+        self.assertEqual(report["result"], "unverified")
+        self.assertNotIn("receipt", report)
+
     def test_stale_fork(self):
         report = self.invoke("stale")
         self.assertEqual((report["result"], report["fork_after"]), ("unverified", TARGET))
